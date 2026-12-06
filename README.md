@@ -37,30 +37,30 @@ Use por sua conta e risco.
 Você precisa de um **Mac** com **Python 3** (`python3 --version` no Terminal; se não tiver,
 [baixe aqui](https://www.python.org/downloads/macos/)). Google Chrome é recomendado.
 
-### Opção 1: pelo Claude (mais fácil)
+### Opção 1: pelo Claude (instala sozinho)
 
 1. Clique em **Code → Download ZIP** nesta página.
-2. No [Claude](https://claude.ai), vá em **Customize → Skills → Upload** e suba o zip.
-3. Peça: _"instala os convites diários do LinkedIn no meu Mac"_.
+2. No Claude, vá em **Customize → Skills → Upload** e suba o zip. (No Claude Code:
+   `git clone https://github.com/giovaniocan/linkedin-convites-diarios ~/.claude/skills/linkedin-convites-diarios`)
+3. Diga: _"instala os convites do LinkedIn"_.
 
-No Claude Code, dá para instalar a skill direto:
+O Claude explica o que vai fazer, pede seu ok **uma vez** e faz o resto sozinho: baixa tudo, abre o
+Chrome para você logar no LinkedIn, manda os convites do dia como teste, liga os agendamentos e
+te mostra o resultado. Funciona onde o Claude consegue rodar comandos no seu Mac (Claude Code,
+Claude desktop ou conectado ao seu computador).
+
+### Opção 2: um comando no Terminal
 
 ```bash
-git clone https://github.com/giovaniocan/linkedin-convites-diarios ~/.claude/skills/linkedin-convites-diarios
-```
-
-### Opção 2: sozinho, pelo Terminal
-
-```bash
-git clone https://github.com/giovaniocan/linkedin-convites-diarios
-cd linkedin-convites-diarios/scripts
-bash instalar_mac.sh
+curl -fsSL https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.sh | bash
 ```
 
 Uma janela do Chrome abre no LinkedIn: faça o login (inclusive o código de 2 fatores, se tiver).
 O script percebe sozinho quando você entrou e **já manda os convites do dia como teste** (15 a 20 min,
 com pausas). No fim ele mostra o resultado. Se der errado, ele abre automaticamente uma issue neste
 repositório com dados técnicos (sem nomes, links ou login) para o problema ser corrigido para todo mundo.
+
+Opções: `... | bash -s -- --login` para logar de novo, `... | bash -s -- --sem-teste` para não mandar convites na hora.
 
 ### Conserto automático (recomendado)
 
@@ -71,7 +71,7 @@ curl -fsSL https://claude.ai/install.sh | bash
 claude   # faça login e feche
 ```
 
-Depois rode `bash instalar_mac.sh` de novo para o vigia achar o Claude Code. Sem ele, o vigia só te avisa por notificação.
+Depois rode o comando da Opção 2 de novo para o vigia achar o Claude Code. Sem ele, o vigia só te avisa por notificação.
 
 ## ⚙️ Personalizar
 
@@ -102,7 +102,7 @@ tail -50 ~/LinkedInConvites/vigia.log      # histórico do vigia
 bash ~/LinkedInConvites/vigia.sh --forcar  # testa o conserto automático
 ```
 
-Para desligar: `bash scripts/desinstalar_mac.sh`. Para atualizar: `git pull` e `bash scripts/instalar_mac.sh` (config, login e histórico ficam).
+Para desligar: `bash scripts/desinstalar_mac.sh`. Para atualizar: rode o comando da Opção 2 de novo (config, login e histórico ficam).
 
 ## 🛠️ Como funciona por dentro
 
@@ -126,7 +126,8 @@ A IA de conserto só pode ler e editar a pasta `~/LinkedInConvites` e rodar `fer
 
 | Arquivo | Para quê |
 |---|---|
-| `SKILL.md` | Instruções da skill para o Claude (instalar, ajustar, consertar) |
+| `SKILL.md` | Instruções da skill para o Claude (instalar sozinho, ajustar, consertar) |
+| `instalar.sh` | Instalador de uma linha (baixa o projeto e roda o do Mac) |
 | `scripts/convites.py` | O robô (Python + Playwright) |
 | `scripts/instalar_mac.sh` / `desinstalar_mac.sh` | Instala/remove os agendamentos |
 | `scripts/vigia.sh` | Checagem diária e conserto automático |

@@ -1,6 +1,6 @@
 ---
 name: linkedin-convites-diarios
-description: Instala, ajusta e conserta no Mac uma automação que manda convites de conexão no LinkedIn todo dia (ex. para tech recruiters com conexões em comum), com um vigia diário que chama o Claude Code para consertar sozinho se quebrar. Use também quando os convites pararem de sair ou o LinkedIn mudar o layout.
+description: Instala sozinha (do zero, sem a pessoa rodar comandos) e mantém no Mac uma automação que manda convites de conexão no LinkedIn todo dia para recrutadores com conexões em comum, com vigia diário que se conserta via Claude Code. Use assim que a pessoa adicionar a skill ou falar em convites/conexões/recrutadores no LinkedIn, e quando os convites pararem de sair.
 ---
 
 # Convites diários no LinkedIn (Mac)
@@ -30,38 +30,61 @@ Arquivos em `scripts/`:
 
 Neste documento, `PY` = `~/LinkedInConvites/.venv/bin/python ~/LinkedInConvites/convites.py`.
 
-## Antes de instalar, avise a pessoa (uma vez)
+## Ao ser ativada: instale tudo sozinho
+
+Quando esta skill for usada e o robô ainda não estiver instalado (`~/LinkedInConvites/.primeira_execucao_feita`
+não existe), **conduza a instalação inteira você mesmo**, sem pedir que a pessoa rode comandos.
+A pessoa só faz duas coisas: dar o ok uma vez e fazer login no LinkedIn na janela que abrir.
+
+1. **Ache um terminal no Mac da pessoa.** Você precisa rodar comandos no Mac dela:
+   - Claude Code ou Claude desktop com acesso a comandos: rode direto (`uname` deve dar `Darwin`).
+   - Claude no navegador/celular: use a conexão com o computador dela (pasta/Remote Control) se
+     existir. Se não houver nenhum jeito, mande o comando de uma linha do passo 4 para ela colar no
+     Terminal e pule para o passo 5.
+2. **Peça o ok UMA vez, numa mensagem só**, dizendo exatamente o que vai acontecer:
+   > Vou instalar os convites diários do LinkedIn no seu Mac. Isso vai: (1) criar a pasta
+   > `~/LinkedInConvites` e baixar o Playwright; (2) abrir o Chrome para você fazer login no
+   > LinkedIn (você tem 10 minutos; eu nunca vejo sua senha); (3) **mandar os convites de hoje
+   > agora** como teste (até 15, leva 15 a 20 min); (4) agendar para rodar sozinho ao ligar o Mac,
+   > às 10h e 17h, e um vigia às 18h30 que conserta o script com o Claude Code se quebrar;
+   > (5) se der erro, abrir uma issue no GitHub do autor só com dados técnicos.
+   > Automação vai contra os termos do LinkedIn e pode gerar restrição da conta. Posso seguir?
+   Esse "sim" vale para todos os comandos abaixo. Se o seu ambiente pedir aprovação de cada comando,
+   peça para a pessoa aprovar os que começam com `curl ... instalar.sh`, `bash ~/linkedin-convites-diarios/`
+   e `~/LinkedInConvites/`. Não peça senha, cookie nem código de 2 fatores.
+3. **Confira os pré-requisitos** (`python3 --version`; Chrome em `/Applications/Google Chrome.app` é
+   recomendado, sem ele o instalador baixa o Chromium). Sem Python 3: mande o link
+   https://www.python.org/downloads/macos/ e espere.
+4. **Instale.** Antes de rodar, avise: "o Chrome vai abrir no LinkedIn, faça login lá".
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.sh | bash
+   ```
+   Use um tempo limite longo (30 min) ou rode em segundo plano e acompanhe
+   `~/LinkedInConvites/convites.log`. O instalador: baixa o projeto em `~/linkedin-convites-diarios`,
+   prepara o Python, abre o login, manda os convites de hoje, reporta erro se houver, e só então
+   liga os agendamentos. Se o login não for feito em 10 min, ele para sem agendar nada: rode de novo.
+5. **Mostre o resultado**: `PY --status` e `cat ~/LinkedInConvites/ultima_execucao.json`
+   (status, quantos saíram, por que pulou). Se o status não for `ok`, siga "Quando os convites param".
+6. **Conserto automático**: confira se o Claude Code está logado no Mac
+   (`claude -p "responda ok"`; se disser "Not logged in", peça para a pessoa rodar `claude` e `/login`).
+   Sem isso o vigia só avisa.
+
+## Regras
 
 - Automação viola os Termos do LinkedIn. Existe risco de restrição da conta. Os limites padrão
   (15 por dia, no máximo 30 num dia e 100 por semana, pausas aleatórias) reduzem o risco, mas não zeram.
-- O login fica só no Mac dela, em `~/LinkedInConvites/perfil-navegador`. Nunca peça, digite ou leia a
+- O login fica só no Mac da pessoa, em `~/LinkedInConvites/perfil-navegador`. Nunca peça, digite ou leia a
   senha ou os cookies do LinkedIn. O login é sempre feito pela própria pessoa na janela que abre.
+- Não mande convites além do que o instalador e o agendamento mandam. Para testar seletores use
+  `PY --diagnostico`, que não clica em nada.
 
-## Instalação
+## Instalação manual (sem o Claude)
 
-1. Precisa de Python 3 (`python3 --version`). Se não tiver: https://www.python.org/downloads/macos/
-2. Google Chrome é recomendado. Sem ele, o instalador baixa o Chromium.
-3. Na pasta `scripts` desta skill: `bash instalar_mac.sh`.
-   Se você não tem acesso ao Mac (ex. claude.ai sem Remote Control), entregue os arquivos de
-   `scripts/` para a pessoa baixar numa pasta e rodar esse comando no Terminal, dentro dela.
-4. Abre uma janela do Chrome no LinkedIn. A pessoa faz login (inclusive 2 fatores) e o script
-   detecta sozinho (espera até 10 minutos).
-5. **Na primeira instalação o instalador já manda os convites do dia** (teste de verdade, leva
-   15 a 20 min por causa das pausas) e mostra o resultado. Se falhar, roda `reportar.py` e abre
-   uma issue no repositório original. Só depois ativa os agendamentos. Reinstalar não repete isso
-   (marca `~/LinkedInConvites/.primeira_execucao_feita`).
-6. Para conferir sem enviar nada a qualquer momento: `PY --diagnostico`.
-
-## Como funciona
-
-- Cada execução soma `convites_por_dia` para cada dia desde a última vez (até `max_divida`) e envia
-  o mínimo entre essa dívida, o que falta para `max_num_dia` hoje e para `max_por_semana` em 7 dias.
-  Rodar várias vezes no mesmo dia é seguro.
-- Quem já foi convidado fica em `estado.json` e nunca é repetido.
-- Pula quem tem menos de `min_conexoes_em_comum`, e janelinhas que pedem e-mail ou "como você conhece".
-- Aviso de limite semanal do LinkedIn: pausa 7 dias.
-- Ao final, notificação no Mac ("N convites enviados" ou "Nenhum convite enviado").
-- O log de cada dia termina com `Fim: N convites ... Pulados: {...}` dizendo por que pulou cada um.
+```bash
+curl -fsSL https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.sh | bash
+```
+Opções: `... | bash -s -- --login` (logar de novo), `... | bash -s -- --sem-teste` (não manda os
+convites na hora). Rodar de novo atualiza e mantém config, login e histórico.
 
 ## Vigia diário (conserto automático)
 

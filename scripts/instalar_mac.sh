@@ -2,7 +2,15 @@
 # Instala os convites diarios do LinkedIn no Mac.
 # Uso: bash instalar_mac.sh            (rode de novo para atualizar; config, login e historico ficam)
 #      bash instalar_mac.sh --login    (atualiza e pede o login de novo)
+#      bash instalar_mac.sh --sem-teste (nao manda os convites do dia na primeira instalacao)
 set -euo pipefail
+PEDIR_LOGIN=0; SEM_TESTE=0
+for arg in "$@"; do
+  case "$arg" in
+    --login) PEDIR_LOGIN=1 ;;
+    --sem-teste) SEM_TESTE=1 ;;
+  esac
+done
 
 ORIGEM="$(cd "$(dirname "$0")" && pwd)"
 DESTINO="$HOME/LinkedInConvites"
@@ -52,7 +60,7 @@ PL
 
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
 
-if [ -d "$DESTINO/perfil-navegador" ] && [ "${1:-}" != "--login" ]; then
+if [ -d "$DESTINO/perfil-navegador" ] && [ "$PEDIR_LOGIN" = 0 ]; then
   echo "Login do LinkedIn ja salvo (para logar de novo: bash instalar_mac.sh --login)."
 else
   echo
@@ -62,7 +70,7 @@ fi
 
 # Primeira instalacao: ja roda os convites do dia para testar de verdade.
 # Se der errado, abre uma issue no repositorio original (so dados tecnicos).
-if [ ! -f "$DESTINO/.primeira_execucao_feita" ]; then
+if [ ! -f "$DESTINO/.primeira_execucao_feita" ] && [ "$SEM_TESTE" = 0 ]; then
   echo
   echo "Teste de verdade: mandando os convites de hoje agora (leva uns 15 a 20 min, com pausas)..."
   "$DESTINO/.venv/bin/python" "$DESTINO/convites.py" || true
