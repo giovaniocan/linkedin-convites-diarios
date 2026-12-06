@@ -8,6 +8,7 @@ PASTA="$(cd "$(dirname "$0")" && pwd)"
 PY="$PASTA/.venv/bin/python"
 LOGV="$PASTA/vigia.log"
 cd "$PASTA"
+export USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}"
 export PATH="$HOME/.local/bin:$HOME/.claude/local:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S')  $*" | tee -a "$LOGV"; }
@@ -111,6 +112,12 @@ else
 fi
 echo "$SAIDA" >> "$LOGV"
 RES=$(echo "$SAIDA" | grep -E "RESULTADO:" | tail -1)
+if [ -z "$RES" ] && echo "$SAIDA" | grep -qiE "not logged in|/login|oauth.*expired|authentication"; then
+  log "O Claude Code esta deslogado. Precisa da pessoa."
+  bash ferramentas.sh restaurar >> "$LOGV" 2>&1
+  avisar "Convites LinkedIn" "Deu problema e o Claude Code esta deslogado. Abra o Terminal, rode 'claude' e faca /login."
+  exit 1
+fi
 log "IA terminou: ${RES:-sem linha RESULTADO}"
 
 if bash ferramentas.sh validar >> "$LOGV" 2>&1; then

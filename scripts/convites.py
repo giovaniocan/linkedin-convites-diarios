@@ -171,21 +171,37 @@ def esta_logado(page) -> bool:
     return "/feed" in page.url and "login" not in page.url and "checkpoint" not in page.url
 
 
-# Card da pessoa: sobe a partir do botao enquanto o bloco tiver link de UM perfil so.
-# Assim pega o card inteiro (com a linha de conexoes em comum) sem invadir o vizinho.
-CARD_JS = """(el, sel) => {
-  const perfis = n => new Set([...n.querySelectorAll(sel)].map(a => a.href.split('?')[0]));
+# Card da pessoa: sobe a partir do botao Conectar enquanto o bloco tiver no maximo 1 botao
+# Conectar e no maximo 1 linha de "conexoes em comum". Assim pega o card inteiro sem invadir
+# o vizinho. (Os nomes das conexoes em comum tambem sao links /in/, entao nao da para parar
+# no "mais de 1 perfil".)
+CARD_JS = """(el, a) => {
+  const nBotoes = n => {
+    const s = new Set();
+    for (const c of a.css) { try { n.querySelectorAll(c).forEach(x => s.add(x)); } catch (e) {} }
+    n.querySelectorAll('button, a').forEach(x => {
+      const t = (x.innerText || '').trim().toLowerCase();
+      if (a.textos.includes(t)) s.add(x);
+    });
+    return s.size;
+  };
+  const nComum = n => ((n.innerText || '').match(/(mutual connection|em comum)/gi) || []).length;
   let n = el, card = null;
-  for (let i = 0; i < 20 && n && n !== document.body; i++, n = n.parentElement) {
-    const k = perfis(n).size;
-    if (k > 1) break;
-    if (k === 1) card = n;
+  for (let i = 0; i < 25 && n && n !== document.body; i++, n = n.parentElement) {
+    if (nBotoes(n) > 1 || nComum(n) > 1) break;
+    if (n.querySelector(a.sel)) card = n;
   }
   if (!card) return {link: null, texto: '', nome: ''};
-  const a = [...card.querySelectorAll(sel)].find(x => (x.innerText || '').trim());
-  const nome = a ? a.innerText.trim().split('\\n')[0] : '';
-  return {link: [...perfis(card)][0], texto: card.innerText || '', nome: nome};
+  const links = [...card.querySelectorAll(a.sel)];
+  const p = links.find(x => (x.innerText || '').trim()) || links[0];
+  const nome = p ? (p.innerText || '').trim().split('\\n')[0] : '';
+  return {link: p ? p.href.split('?')[0] : null, texto: card.innerText || '', nome: nome};
 }"""
+
+
+def args_card() -> dict:
+    return {"sel": SEL["link_perfil_css"], "css": SEL["botao_conectar_css"],
+            "textos": [t.lower() for t in SEL["botao_conectar_texto"]]}
 
 
 def conexoes_em_comum(texto: str) -> int:
@@ -294,7 +310,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                 b = botoes.nth(i)
                 try:
                     rotulo = (b.get_attribute("aria-label") or b.inner_text() or "").strip()
-                    card = b.evaluate(CARD_JS, SEL["link_perfil_css"], timeout=5000) or {}
+                    card = b.evaluate(CARD_JS, args_card(), timeout=5000) or {}
                     perfil = (card.get("link") or "").split("?")[0] or "nome:" + rotulo
                     if perfil in ja:
                         motivos["ja_convidado"] = motivos.get("ja_convidado", 0) + 1
@@ -368,13 +384,13 @@ def diagnostico(page) -> int:
     for i in range(min(n, 8)):
         b = botoes.nth(i)
         rotulo = (b.get_attribute("aria-label") or b.inner_text() or "").strip()
-        card = b.evaluate(CARD_JS, SEL["link_perfil_css"]) or {}
+        card = b.evaluate(CARD_JS, args_card()) or {}
         link = card.get("link") or "(sem link)"
         comum = conexoes_em_comum(card.get("texto") or "")
         print(f"  - {rotulo} | {link.split('?')[0]} | conexoes em comum: {comum}")
     amostra = []
     for i in range(min(n, 8)):
-        card = botoes.nth(i).evaluate(CARD_JS, SEL["link_perfil_css"]) or {}
+        card = botoes.nth(i).evaluate(CARD_JS, args_card()) or {}
         amostra.append({"link": card.get("link"), "comum": conexoes_em_comum(card.get("texto") or "")})
     pasta = salvar_diagnostico(page, "diagnostico manual", {"termo": termo, "botoes": n, "jeito": jeito})
     res = {"quando": datetime.now().isoformat(timespec="seconds"), "botoes": n, "jeito": jeito,
