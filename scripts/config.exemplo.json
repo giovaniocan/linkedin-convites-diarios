@@ -1,0 +1,24 @@
+{
+  "termos": ["tech recruiter", "IT recruiter", "LATAM recruiter"],
+  "convites_por_dia": 15,
+  "max_num_dia": 30,
+  "max_por_semana": 100,
+  "max_divida": 45,
+  "dias_que_contam": [0, 1, 2, 3, 4, 5, 6],
+  "min_conexoes_em_comum": 1,
+  "pausa_entre_convites_seg": [25, 70],
+  "max_paginas_por_termo": 10,
+  "navegador_visivel": false,
+  "avisar_no_mac": true,
+  "seletores": {
+    "botao_conectar_css": [
+      "[aria-label*=\"to connect\"]",
+      "[aria-label*=\"para se conectar\"]",
+      "[aria-label^=\"Convidar\"]",
+      "[aria-label^=\"Invite\"]"
+    ],
+    "botao_conectar_texto": ["Conectar", "Connect"],
+    "botao_enviar_texto": ["Enviar sem nota", "Send without a note", "Enviar agora", "Send now", "Enviar", "Send"],
+    "link_perfil_css": "a[href*=\"/in/\"]"
+  }
+}

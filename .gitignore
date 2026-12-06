@@ -1,0 +1,15 @@
+# Dados pessoais e locais: nunca subir
+perfil-navegador/
+config.json
+estado.json
+execucoes.jsonl
+ultima_execucao.json
+ultimo_diagnostico.json
+vigia.json
+*.log
+diagnostico/
+backups/
+.venv/
+.rodando
+__pycache__/
+.DS_Store
