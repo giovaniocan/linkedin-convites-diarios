@@ -12,7 +12,7 @@ PLIST="$HOME/Library/LaunchAgents/$ROTULO.plist"
 command -v python3 >/dev/null || { echo "Instale o Python 3 primeiro: https://www.python.org/downloads/macos/"; exit 1; }
 
 mkdir -p "$DESTINO"
-cp "$ORIGEM/convites.py" "$ORIGEM/ferramentas.sh" "$ORIGEM/vigia.sh" "$ORIGEM/REPARO.md" "$DESTINO/"
+cp "$ORIGEM/convites.py" "$ORIGEM/ferramentas.sh" "$ORIGEM/vigia.sh" "$ORIGEM/REPARO.md" "$ORIGEM/reportar.py" "$DESTINO/"
 [ -f "$DESTINO/config.json" ] || cp "$ORIGEM/config.exemplo.json" "$DESTINO/config.json"
 
 echo "Preparando o Python (1 a 3 minutos na primeira vez)..."
@@ -58,6 +58,26 @@ else
   echo
   echo "Agora faca login no LinkedIn na janela que vai abrir (so desta vez). O script detecta sozinho quando voce entrar."
   "$DESTINO/.venv/bin/python" "$DESTINO/convites.py" --login
+fi
+
+# Primeira instalacao: ja roda os convites do dia para testar de verdade.
+# Se der errado, abre uma issue no repositorio original (so dados tecnicos).
+if [ ! -f "$DESTINO/.primeira_execucao_feita" ]; then
+  echo
+  echo "Teste de verdade: mandando os convites de hoje agora (leva uns 15 a 20 min, com pausas)..."
+  "$DESTINO/.venv/bin/python" "$DESTINO/convites.py" || true
+  STATUS=$("$DESTINO/.venv/bin/python" -c "import json;print(json.load(open('$DESTINO/ultima_execucao.json')).get('status','?'))" 2>/dev/null || echo "sem_registro")
+  echo "Resultado do teste: $STATUS"
+  case "$STATUS" in
+    ok|nada_a_fazer|limite_linkedin)
+      echo "Funcionou! Veja quem foi convidado: $DESTINO/.venv/bin/python $DESTINO/convites.py --status" ;;
+    nao_logado)
+      echo "O login do LinkedIn nao pegou. Rode: bash instalar_mac.sh --login" ;;
+    *)
+      echo "Deu problema. Mandando um relatorio tecnico (sem dados pessoais) para o autor do script..."
+      (cd "$DESTINO" && "$DESTINO/.venv/bin/python" reportar.py "primeira instalacao") || true ;;
+  esac
+  touch "$DESTINO/.primeira_execucao_feita"
 fi
 
 launchctl bootstrap "gui/$(id -u)" "$PLIST"

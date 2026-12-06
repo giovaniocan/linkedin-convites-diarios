@@ -57,8 +57,10 @@ cd linkedin-convites-diarios/scripts
 bash instalar_mac.sh
 ```
 
-Uma janela do Chrome abre no LinkedIn: faça o login (inclusive o código de 2 fatores, se tiver)
-e pronto. O script percebe sozinho quando você entrou.
+Uma janela do Chrome abre no LinkedIn: faça o login (inclusive o código de 2 fatores, se tiver).
+O script percebe sozinho quando você entrou e **já manda os convites do dia como teste** (15 a 20 min,
+com pausas). No fim ele mostra o resultado. Se der errado, ele abre automaticamente uma issue neste
+repositório com dados técnicos (sem nomes, links ou login) para o problema ser corrigido para todo mundo.
 
 ### Conserto automático (recomendado)
 
@@ -85,6 +87,7 @@ Edite `~/LinkedInConvites/config.json` (`open -e ~/LinkedInConvites/config.json`
 | `navegador_visivel` | `false` | `true` mostra a janela enquanto roda |
 | `seletores` | — | Como achar os botões na página (o vigia ajusta aqui quando o LinkedIn muda) |
 | `comando_ia` | Claude Code | Outra IA para o conserto, ex. `"codex exec {prompt}"` |
+| `repo_issues` | este repo | Onde abrir issue quando der erro. `""` desliga |
 
 ## 🧰 Comandos úteis
 
@@ -114,7 +117,8 @@ Para desligar: `bash scripts/desinstalar_mac.sh`. Para atualizar: `git pull` e `
                                               │     valida sem clicar (ferramentas.sh)
                                               ▼
                                      validou → manda os pendentes
-                                     não validou → volta o backup e te avisa
+                                     não validou → volta o backup, te avisa
+                                                   e abre uma issue neste repo
 ```
 
 A IA de conserto só pode ler e editar a pasta `~/LinkedInConvites` e rodar `ferramentas.sh`
@@ -128,6 +132,7 @@ A IA de conserto só pode ler e editar a pasta `~/LinkedInConvites` e rodar `fer
 | `scripts/vigia.sh` | Checagem diária e conserto automático |
 | `scripts/ferramentas.sh` | O que a IA de conserto pode rodar |
 | `scripts/REPARO.md` | Instruções que a IA de conserto recebe |
+| `scripts/reportar.py` | Abre issue aqui quando a 1ª execução ou o conserto falham |
 | `scripts/config.exemplo.json` | Configuração padrão |
 
 ## 🤔 Problemas comuns

@@ -94,6 +94,8 @@ fi
 if [ -z "$CMD" ] && [ -z "$CLAUDE_BIN" ]; then
   log "Sem IA instalada (Claude Code). Avisando a pessoa."
   avisar "Convites LinkedIn" "Deu problema e nao achei o Claude Code para consertar. Veja vigia.log."
+  marcar_tratado
+  "$PY" reportar.py "falha sem IA para consertar" >> "$LOGV" 2>&1 || true
   exit 1
 fi
 
@@ -134,4 +136,6 @@ else
   bash ferramentas.sh restaurar >> "$LOGV" 2>&1
   marcar_tratado
   avisar "Convites LinkedIn" "Nao consegui consertar sozinho. ${RES#*RESULTADO: } Veja vigia.log."
+  # avisa o autor do script (issue no repositorio original, so dados tecnicos)
+  "$PY" reportar.py "vigia nao conseguiu consertar" >> "$LOGV" 2>&1 || true
 fi

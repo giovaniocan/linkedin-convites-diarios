@@ -23,6 +23,10 @@ Arquivos em `scripts/`:
 - `vigia.sh`: checagem diária; chama a IA de conserto quando precisa.
 - `ferramentas.sh`: o que a IA de conserto pode rodar (relatório, diagnóstico, validar, backup, restaurar). Nada ali manda convite.
 - `REPARO.md`: instruções que a IA de conserto recebe.
+- `reportar.py`: abre uma issue no repositório original (`repo_issues` no config) quando a
+  primeira execução ou o conserto falham. Só manda dados técnicos (status, contagens, versão),
+  nunca nomes, links de perfil, HTML, prints ou login. Usa o `gh` se estiver logado; se não,
+  abre o navegador com a issue preenchida.
 
 Neste documento, `PY` = `~/LinkedInConvites/.venv/bin/python ~/LinkedInConvites/convites.py`.
 
@@ -42,11 +46,11 @@ Neste documento, `PY` = `~/LinkedInConvites/.venv/bin/python ~/LinkedInConvites/
    `scripts/` para a pessoa baixar numa pasta e rodar esse comando no Terminal, dentro dela.
 4. Abre uma janela do Chrome no LinkedIn. A pessoa faz login (inclusive 2 fatores) e o script
    detecta sozinho (espera até 10 minutos).
-5. Confira sem enviar nada: `PY --diagnostico`. Deve listar botões Conectar com link e conexões em comum.
-6. Se a pessoa quiser, teste com 1 convite visível: `PY --teste`.
-
-Atenção: o launchd roda o script logo ao instalar (RunAtLoad). Se uma execução já estiver rodando,
-`--teste` responde "Ja tem uma execucao rodando"; espere ela acabar (`tail -f ~/LinkedInConvites/convites.log`).
+5. **Na primeira instalação o instalador já manda os convites do dia** (teste de verdade, leva
+   15 a 20 min por causa das pausas) e mostra o resultado. Se falhar, roda `reportar.py` e abre
+   uma issue no repositório original. Só depois ativa os agendamentos. Reinstalar não repete isso
+   (marca `~/LinkedInConvites/.primeira_execucao_feita`).
+6. Para conferir sem enviar nada a qualquer momento: `PY --diagnostico`.
 
 ## Como funciona
 
