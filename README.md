@@ -102,7 +102,7 @@ tail -50 ~/LinkedInConvites/vigia.log      # histórico do vigia
 bash ~/LinkedInConvites/vigia.sh --forcar  # testa o conserto automático
 ```
 
-Para desligar: `bash scripts/desinstalar_mac.sh`. Para atualizar: rode o comando da Opção 2 de novo (config, login e histórico ficam).
+Para desligar: `bash ~/linkedin-convites-diarios/scripts/desinstalar_mac.sh`. Para atualizar: rode o comando da Opção 2 de novo (config, login e histórico ficam).
 
 ## 🛠️ Como funciona por dentro
 
@@ -138,7 +138,7 @@ A IA de conserto só pode ler e editar a pasta `~/LinkedInConvites` e rodar `fer
 
 ## 🤔 Problemas comuns
 
-- **"Nao esta logado"** → `bash scripts/instalar_mac.sh --login`.
+- **"Nao esta logado"** → `curl -fsSL https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.sh | bash -s -- --login`.
 - **Notificação "Nenhum convite enviado"** → o vigia tenta consertar às 18h30. Para ver na hora: `$PY --diagnostico`.
 - **Poucos convites por dia** → no 2º grau aparecem menos botões "Conectar"; adicione mais `termos` ou aumente `max_paginas_por_termo`.
 - **Windows/Linux** → ainda não tem instalador, mas o `convites.py` roda em qualquer sistema com Python e Playwright.
