@@ -1,14 +1,14 @@
 #!/bin/bash
 # Instalador em uma linha:
 #   curl -fsSL https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.sh | bash
-# Baixa (ou atualiza) o projeto em ~/linkedin-convites-diarios e roda o instalador do Mac.
+# Baixa (ou atualiza) o projeto em ~/linkedin-convites-diarios e roda o instalador (Mac ou Linux).
+# No Windows use o instalar.ps1.
 # Argumentos sao repassados: ... | bash -s -- --login   /   ... | bash -s -- --sem-teste
 set -euo pipefail
 REPO="https://github.com/giovaniocan/linkedin-convites-diarios"
 SRC="$HOME/linkedin-convites-diarios"
 
-[ "$(uname)" = "Darwin" ] || { echo "Por enquanto so funciona no Mac."; exit 1; }
-command -v python3 >/dev/null || { echo "Instale o Python 3 primeiro: https://www.python.org/downloads/macos/"; exit 1; }
+command -v python3 >/dev/null || { echo "Instale o Python 3 primeiro: https://www.python.org/downloads/"; exit 1; }
 
 if command -v git >/dev/null && git --version >/dev/null 2>&1; then
   if [ -d "$SRC/.git" ]; then
@@ -26,4 +26,4 @@ else
 fi
 
 cd "$SRC/scripts"
-exec bash instalar_mac.sh "$@"
+exec python3 instalar.py "$@"

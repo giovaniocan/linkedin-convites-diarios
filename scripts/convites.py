@@ -46,7 +46,7 @@ PADRAO = {
     "max_paginas_por_termo": 10,
     "navegador_visivel": False,  # True abre uma janela do Chrome enquanto roda
     "min_conexoes_em_comum": 1,  # so convida quem tem pelo menos N conexoes em comum (0 = qualquer um)
-    "avisar_no_mac": True,       # notificacao do macOS quando algo der errado ou no fim do dia
+    "avisar_no_mac": True,       # notificacao do sistema (Mac/Windows/Linux) quando algo der errado ou no fim do dia
     # Jeitos de achar as coisas na pagina. Se o LinkedIn mudar, ajuste aqui.
     "seletores": {
         # CSS dos botoes "Conectar" na busca (tentados em ordem, usa o 1o que achar algo)
@@ -102,13 +102,15 @@ def log(msg: str) -> None:
 
 
 def avisar(titulo: str, texto: str) -> None:
-    """Notificacao do macOS (nao faz nada em outros sistemas)."""
-    if not AVISAR or sys.platform != "darwin":
+    """Notificacao do sistema (Mac, Windows ou Linux)."""
+    if not AVISAR:
         return
-    import subprocess
-    t = texto.replace('"', "'")
-    subprocess.run(["osascript", "-e", f'display notification "{t}" with title "{titulo}"'],
-                   capture_output=True)
+    try:
+        sys.path.insert(0, str(PASTA))
+        import plataforma
+        plataforma.avisar(titulo, texto)
+    except Exception:
+        pass
 
 
 EXECUCOES = PASTA / "execucoes.jsonl"

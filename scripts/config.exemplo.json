@@ -25,6 +25,8 @@
   "max_paginas_por_termo": 10,
   "navegador_visivel": false,
   "avisar_no_mac": true,
+  "ia": "",
+  "comando_ia": "",
   "seletores": {
     "botao_conectar_css": [
       "[aria-label*=\"to connect\"]",
