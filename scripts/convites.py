@@ -130,7 +130,10 @@ DIAGNOSTICO = PASTA / "diagnostico"
 
 ENVIAR = re.compile("^(" + "|".join(re.escape(t) for t in SEL["botao_enviar_texto"]) + ")$", re.I)
 # Janelinhas que pedem e-mail ou "como voce conhece": pula a pessoa
-PEDE_MAIS = re.compile(r"(e-?mail|como voc[eê] conhece|how do you know)", re.I)
+PEDE_MAIS = re.compile(r"(e-?mail|como voc[eê] conhece|se conhecem|how do you know|know each other)", re.I)
+DIALOGO = '[role="dialog"]:visible, [role="alertdialog"]:visible'
+CAMPO_EMAIL = 'input[type="email"], input[name*="email" i], input[id*="email" i]'
+FECHAR = re.compile(r"^(Fechar|Dismiss|Close|Descartar|Discard)", re.I)
 ENVIADO_OK = re.compile(r"(Pendente|Pending|Convite enviado|Invitation sent)", re.I)
 LIMITE = re.compile(r"(weekly invitation limit|limite semanal de convites|reached the weekly|atingiu o limite)", re.I)
 
@@ -318,6 +321,54 @@ def url_busca(termo: str, pagina: int) -> str:
             + quote(termo) + "&network=" + rede + "&page=" + str(pagina))
 
 
+def dialogos(page):
+    return page.locator(DIALOGO)
+
+
+def esperar_dialogo(page, ms: int = 5000) -> bool:
+    try:
+        dialogos(page).first.wait_for(state="visible", timeout=ms)
+        return True
+    except Exception:
+        return False
+
+
+def dialogo_pede_mais(page) -> bool:
+    """Janela que pede e-mail ou 'como voce conhece': nao da para enviar sem nota."""
+    d = dialogos(page)
+    for i in range(d.count()):
+        caixa = d.nth(i)
+        try:
+            if PEDE_MAIS.search(caixa.inner_text() or "") or caixa.locator(CAMPO_EMAIL).count():
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def fechar_dialogos(page) -> bool:
+    """Fecha janelas abertas (Esc, depois o X ou 'Descartar'). True se nao sobrou nenhuma."""
+    for _ in range(3):
+        if dialogos(page).count() == 0:
+            return True
+        try:
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(800)
+        except Exception:
+            pass
+        d = dialogos(page)
+        if d.count() == 0:
+            return True
+        try:
+            x = d.last.get_by_role("button", name=FECHAR)
+            if x.count():
+                x.first.click(timeout=3000)
+                page.wait_for_timeout(800)
+        except Exception:
+            pass
+    return dialogos(page).count() == 0
+
+
 def pausa(a: float, b: float) -> None:
     time.sleep(random.uniform(a, b))
 
@@ -373,27 +424,46 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                         e["bloqueado_ate"] = (hoje + timedelta(days=7)).isoformat()
                         avisar("Convites LinkedIn", "LinkedIn avisou limite semanal. Pausado por 7 dias.")
                         return enviados
-                    dialogo = page.locator('[role="dialog"], [role="alertdialog"]')
-                    if dialogo.count() and PEDE_MAIS.search(dialogo.first.inner_text() or ""):
+                    esperar_dialogo(page)
+                    if dialogo_pede_mais(page):
                         motivos["pede_email_ou_como_conhece"] = motivos.get("pede_email_ou_como_conhece", 0) + 1
-                        page.keyboard.press("Escape")
+                        fechar_dialogos(page)
                         continue
                     etapa = "achar botao Enviar"
-                    enviar = page.get_by_role("button", name=ENVIAR)
+                    d = dialogos(page)
+                    enviar = d.last.get_by_role("button", name=ENVIAR) if d.count() else page.get_by_role("button", name=ENVIAR)
+                    if enviar.count() and not enviar.first.is_enabled():
+                        # "Enviar sem nota" cinza: o LinkedIn quer e-mail ou nota. Pula a pessoa.
+                        motivos["pede_email_ou_como_conhece"] = motivos.get("pede_email_ou_como_conhece", 0) + 1
+                        fechar_dialogos(page)
+                        continue
                     if enviar.count() == 0:
                         motivos["sem_botao_enviar"] = motivos.get("sem_botao_enviar", 0) + 1
                         if motivos["sem_botao_enviar"] == 3 and not motivos.get("diag_envio"):
                             motivos["diag_envio"] = str(salvar_diagnostico(page, "clicou Conectar mas nao achou o botao de enviar"))
-                        page.keyboard.press("Escape")
+                        fechar_dialogos(page)
                         continue
                     etapa = "clicar Enviar"
-                    enviar.first.click()
+                    enviar.first.click(timeout=10000)
                     page.wait_for_timeout(2000)
                     if page.get_by_text(LIMITE).count():
                         log("LinkedIn avisou limite semanal. Parando ate a semana que vem.")
                         e["bloqueado_ate"] = (hoje + timedelta(days=7)).isoformat()
                         avisar("Convites LinkedIn", "LinkedIn avisou limite semanal. Pausado por 7 dias.")
                         return enviados
+                    etapa = "confirmar envio"
+                    for _ in range(6):  # a janela fecha quando o convite sai
+                        if dialogos(page).count() == 0 or dialogo_pede_mais(page):
+                            break
+                        page.wait_for_timeout(1000)
+                    if dialogos(page).count():
+                        # janela continua aberta: o convite NAO saiu. Nao conta como enviado.
+                        chave = "pede_email_ou_como_conhece" if dialogo_pede_mais(page) else "envio_nao_confirmado"
+                        motivos[chave] = motivos.get(chave, 0) + 1
+                        if chave == "envio_nao_confirmado" and not motivos.get("diag_confirmacao"):
+                            motivos["diag_confirmacao"] = str(salvar_diagnostico(page, "clicou Enviar mas a janela nao fechou"))
+                        fechar_dialogos(page)
+                        continue
                     nome = re.sub(r"^(Invite|Convidar)\s+|\s+(to connect|para se conectar)$", "", rotulo)
                     if nome == rotulo and card.get("nome"):  # botao sem o nome no rotulo
                         nome = card["nome"]
@@ -420,7 +490,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                         except Exception:
                             pass
                     try:
-                        page.keyboard.press("Escape")
+                        fechar_dialogos(page)
                     except Exception:
                         pass
     return enviados
