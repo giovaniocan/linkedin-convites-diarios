@@ -1,6 +1,8 @@
 """
 Vigia diario: olha o que o robo de convites fez e, se deu problema, chama uma IA para consertar.
-Roda pelo agendador do sistema 1x por dia (18h30).
+Roda pelo agendador ao entrar no computador e 1x por dia (padrao 09:00, depois dos convites das 08:00).
+Se o robo ainda nao rodou hoje (ex.: o computador estava desligado), o vigia roda ele primeiro e so
+depois decide; assim nao chama a IA a toa.
 
   python vigia.py           checa e conserta se precisar
   python vigia.py --forcar  chama a IA mesmo se estiver tudo ok (para testar)
@@ -41,6 +43,19 @@ def ferramenta(acao: str) -> tuple[int, str]:
     with LOGV.open("a", encoding="utf-8") as f:
         f.write(saida + "\n")
     return r.returncode, saida
+
+
+def trava_viva() -> bool:
+    """Ha uma execucao do robo rodando de verdade? (trava de processo morto nao conta)"""
+    trava = PASTA / ".rodando"
+    if not trava.exists():
+        return False
+    try:
+        r = subprocess.run([PY, "-c", "import convites,sys; sys.exit(0 if convites.trava_ativa() else 1)"],
+                           cwd=PASTA, capture_output=True, timeout=60)
+        return r.returncode == 0
+    except Exception:
+        return False
 
 
 def execucoes() -> list[dict]:
@@ -94,10 +109,22 @@ DESLOGADO = ("not logged in", "/login", "please login", "please log in", "authen
 def main() -> int:
     forcar = "--forcar" in sys.argv
     trava = PASTA / ".rodando"
-    for _ in range(120):  # espera uma execucao em andamento terminar (ate 2h)
-        if not trava.exists():
+    for _ in range(120):  # espera uma execucao em andamento terminar (ate 2h); trava velha nao conta
+        if not trava_viva():
             break
         time.sleep(60)
+
+    # Ainda nao rodou hoje? Roda o robo agora (espera se ja estiver rodando) e so depois julga.
+    regs = execucoes()
+    hoje = datetime.now().date().isoformat()
+    if not forcar and (not regs or regs[-1]["quando"][:10] < hoje):
+        log("O robo ainda nao rodou hoje. Rodando agora antes de conferir.")
+        r = subprocess.run([PY, str(PASTA / "convites.py")], cwd=PASTA, capture_output=True, text=True)
+        if r.returncode == 4:  # outra execucao em andamento: espera terminar
+            for _ in range(180):
+                if not trava_viva():
+                    break
+                time.sleep(60)
 
     tipo, motivo = decidir(forcar)
     log(f"Checagem: {tipo} - {motivo}")

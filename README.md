@@ -22,8 +22,8 @@
 - 🤝 **Só convida quem tem conexões em comum** com você (2º grau). Quem não tem, ele pula.
 - 📅 **15 convites por dia**, todo dia. Ficou dias sem ligar o computador? Ele compensa, com teto de 30 por dia e 100 por semana.
 - 🚫 **Nunca repete** ninguém: guarda a lista de quem já foi convidado.
-- 🖥️ **Roda sozinho** em **Mac, Windows e Linux**: o agendador do próprio sistema chama o robô ao entrar no computador e às 10h e 17h. Não precisa deixar nenhuma IA aberta.
-- 🩺 **Vigia que se conserta sozinho**: às 18h30 ele confere o relatório do dia. Se quebrou, chama a IA que você tiver (Claude Code, Codex, Gemini CLI ou outra) para arrumar, testa sem mandar convite e só mantém a mudança se funcionar.
+- 🖥️ **Roda sozinho** em **Mac, Windows e Linux**: o agendador do próprio sistema chama o robô às 8h da manhã (e ao ligar o computador, se às 8h ele estava desligado). Não precisa deixar nenhuma IA aberta.
+- 🩺 **Vigia que se conserta sozinho**: às 9h (e ao ligar o computador) ele confere o relatório do dia. Se quebrou, chama a IA que você tiver (Claude Code, Codex, Gemini CLI ou outra) para arrumar, testa sem mandar convite e só mantém a mudança se funcionar.
 - 🐞 **Avisa o autor**: se a primeira execução ou o conserto falharem, abre uma issue aqui só com dados técnicos, para a correção chegar para todo mundo.
 - 🔔 **Notificação** no sistema com quantos convites saíram, ou avisando se algo precisa de você.
 - 🔐 **Seu login fica só no seu computador.** Você loga uma vez numa janela do navegador; nenhuma senha ou cookie vai para lugar nenhum.
@@ -120,7 +120,7 @@ Para atualizar: rode o comando de instalação de novo (config, login e históri
 
 ```
  agendador do sistema                     agendador do sistema
- (ao entrar, 10h, 17h)                    (18h30)
+ (8h e ao entrar)                         (9h e ao entrar)
             │                                 │
             ▼                                 ▼
       convites.py  ──► execucoes.jsonl ──►  vigia.py
@@ -157,7 +157,7 @@ Para atualizar: rode o comando de instalação de novo (config, login e históri
 ## 🤔 Problemas comuns
 
 - **"Nao esta logado"** → rode o instalador com `--login`.
-- **Notificação "Nenhum convite enviado"** → o vigia tenta consertar às 18h30. Para ver na hora: `--diagnostico`.
+- **Notificação "Nenhum convite enviado"** → o vigia tenta consertar sozinho. Para ver na hora: `--diagnostico`.
 - **Poucos convites por dia** → no 2º grau aparecem menos botões "Conectar"; adicione mais `termos` ou aumente `max_paginas_por_termo`.
 - **Linux sem systemd nem cron** → instale o cron (`sudo apt install cron`) e rode o instalador de novo.
 - **A IA do vigia está deslogada** → abra ela no terminal uma vez e faça login.

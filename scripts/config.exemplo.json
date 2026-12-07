@@ -25,6 +25,8 @@
   "max_paginas_por_termo": 10,
   "navegador_visivel": false,
   "avisar_no_mac": true,
+  "horarios_convites": ["08:00"],
+  "horarios_vigia": ["09:00"],
   "ia": "",
   "comando_ia": "",
   "seletores": {

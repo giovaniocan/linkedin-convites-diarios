@@ -85,6 +85,47 @@ PERFIL = PASTA / "perfil-navegador"
 ESTADO = PASTA / "estado.json"
 LOG = PASTA / "convites.log"
 TRAVA = PASTA / ".rodando"
+RODANDO = 4  # codigo de saida quando outra execucao ja esta rodando
+
+
+def processo_vivo(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        codigo = ctypes.c_ulong()
+        ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(codigo))
+        ctypes.windll.kernel32.CloseHandle(h)
+        return codigo.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def trava_ativa() -> bool:
+    """True se outra execucao esta rodando de verdade. Trava de processo morto e apagada."""
+    if not TRAVA.exists():
+        return False
+    try:
+        pid = int(TRAVA.read_text().strip() or 0)
+    except (ValueError, OSError):
+        pid = 0
+    if processo_vivo(pid) and time.time() - TRAVA.stat().st_mtime < 6 * 3600:
+        return True
+    try:
+        TRAVA.unlink()
+    except OSError:
+        pass
+    return False
+
+
 DIAGNOSTICO = PASTA / "diagnostico"
 
 ENVIAR = re.compile("^(" + "|".join(re.escape(t) for t in SEL["botao_enviar_texto"]) + ")$", re.I)
@@ -310,6 +351,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                 if enviados >= meta:
                     return enviados
                 b = botoes.nth(i)
+                etapa = "ler card"
                 try:
                     rotulo = (b.get_attribute("aria-label") or b.inner_text() or "").strip()
                     card = b.evaluate(CARD_JS, args_card(), timeout=5000) or {}
@@ -321,6 +363,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                     if MIN_EM_COMUM > 0 and conexoes_em_comum(texto_card) < MIN_EM_COMUM:
                         motivos["sem_conexoes_em_comum"] = motivos.get("sem_conexoes_em_comum", 0) + 1
                         continue
+                    etapa = "clicar Conectar"
                     b.scroll_into_view_if_needed()
                     pausa(1, 3)
                     b.click()
@@ -335,6 +378,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                         motivos["pede_email_ou_como_conhece"] = motivos.get("pede_email_ou_como_conhece", 0) + 1
                         page.keyboard.press("Escape")
                         continue
+                    etapa = "achar botao Enviar"
                     enviar = page.get_by_role("button", name=ENVIAR)
                     if enviar.count() == 0:
                         motivos["sem_botao_enviar"] = motivos.get("sem_botao_enviar", 0) + 1
@@ -342,6 +386,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                             motivos["diag_envio"] = str(salvar_diagnostico(page, "clicou Conectar mas nao achou o botao de enviar"))
                         page.keyboard.press("Escape")
                         continue
+                    etapa = "clicar Enviar"
                     enviar.first.click()
                     page.wait_for_timeout(2000)
                     if page.get_by_text(LIMITE).count():
@@ -364,7 +409,16 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                     pausa(*PAUSA_ENTRE_CONVITES)
                 except Exception as erro:  # um card quebrado nao derruba o resto
                     motivos["erro"] = motivos.get("erro", 0) + 1
-                    log(f"Pulei um perfil: {erro.__class__.__name__}")
+                    por_etapa = motivos.setdefault("erros_por_etapa", {})
+                    por_etapa[etapa] = por_etapa.get(etapa, 0) + 1
+                    log(f"Pulei um perfil: {erro.__class__.__name__} em '{etapa}'")
+                    if not motivos.get("diag_erro"):  # guarda a 1a falha para entender depois
+                        try:
+                            motivos["diag_erro"] = str(salvar_diagnostico(
+                                page, f"{erro.__class__.__name__} em '{etapa}'",
+                                {"erro": str(erro)[:800], "termo": termo, "pagina": pagina}))
+                        except Exception:
+                            pass
                     try:
                         page.keyboard.press("Escape")
                     except Exception:
@@ -425,9 +479,11 @@ def main() -> int:
             print(f"  {x['dia']}  {x['nome']}")
         return 0
 
-    if TRAVA.exists() and time.time() - TRAVA.stat().st_mtime < 3 * 3600:
+    if trava_ativa():
         print("Ja tem uma execucao rodando.")
-        return 0
+        if not (a.login or a.diagnostico):
+            log("Outra execucao ja esta rodando; esta saiu sem fazer nada.")
+        return RODANDO
     TRAVA.write_text(str(os.getpid()))
     try:
         return _rodar(a, e, hoje)
@@ -513,7 +569,7 @@ def _rodar(a, e: dict, hoje: date) -> int:
             motivos: dict = {}
             n = enviar_convites(page, e, meta, hoje, motivos)
             salvar_estado(e)
-            pulos = {k: v for k, v in motivos.items() if k not in ("jeito", "diag_salvo", "diag_envio", "paginas")}
+            pulos = {k: v for k, v in motivos.items() if k not in ("jeito", "diag_salvo", "diag_envio", "diag_erro", "paginas")}
             log(f"Fim: {n} convites enviados hoje. Pendentes: {e['divida']}. Pulados: {pulos}")
             if n == 0 and meta > 0:
                 pasta = motivos.get("diag_salvo") or motivos.get("diag_envio") or str(salvar_diagnostico(page, "0 convites enviados", motivos))
@@ -531,7 +587,7 @@ def _rodar(a, e: dict, hoje: date) -> int:
                 st = "ok"
             registrar(st, teste=a.teste, meta=meta, enviados=n, pendentes=e["divida"], pulados=pulos,
                       jeito=motivos.get("jeito"),
-                      diagnostico=motivos.get("diag_salvo") or motivos.get("diag_envio"))
+                      diagnostico=motivos.get("diag_salvo") or motivos.get("diag_envio") or motivos.get("diag_erro"))
             ctx.close()
     return 0
 

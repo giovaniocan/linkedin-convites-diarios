@@ -7,7 +7,7 @@ description: Instala sozinha (do zero, sem a pessoa rodar comandos) e mantém, e
 
 Esta skill instala um robô no computador da pessoa. Depois de instalado, ele roda **sozinho**,
 sem nenhuma IA aberta: o agendador do próprio sistema (launchd no Mac, Agendador de Tarefas no
-Windows, systemd ou cron no Linux) chama o robô ao entrar no computador e às 10h e 17h. Às 18h30
+Windows, systemd ou cron no Linux) chama o robô às 8h e ao entrar no computador (se às 8h ele estava desligado). Às 9h e ao entrar
 um **vigia** lê o relatório do dia e, se algo quebrou, chama a IA que estiver instalada para
 consertar sozinha.
 
@@ -53,7 +53,7 @@ LinkedIn na janela que abrir.
    > `LinkedInConvites` na sua pasta de usuário e baixar o Playwright; (2) abrir o navegador para você
    > fazer login no LinkedIn (você tem 10 minutos; eu nunca vejo sua senha); (3) **mandar os convites
    > de hoje agora** como teste (até 15, leva 15 a 20 min); (4) agendar para rodar sozinho ao entrar
-   > no computador, às 10h e 17h, e um vigia às 18h30 que conserta o robô com a IA instalada se quebrar;
+   > no computador, às 8h e ao ligar o computador, e um vigia às 9h que conserta o robô com a IA instalada se quebrar;
    > (5) se der erro, abrir uma issue no GitHub do autor só com dados técnicos.
    > Automação vai contra os termos do LinkedIn e pode gerar restrição da conta. Posso seguir?
    Esse "sim" vale para todos os comandos abaixo. Se o seu ambiente pedir aprovação de cada comando,
@@ -71,10 +71,15 @@ LinkedIn na janela que abrir.
      ```powershell
      irm https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.ps1 | iex
      ```
-   Use um tempo limite longo (30 min) ou rode em segundo plano e acompanhe `LinkedInConvites/convites.log`.
+   Se o seu terminal pode ser fechado antes de 30 min (sessão que encerra, tempo limite curto), rode
+   em segundo plano, que continua mesmo se a sessão acabar: `| bash -s -- --segundo-plano` (Windows:
+   `.\instalar.ps1 --segundo-plano`). Acompanhe `LinkedInConvites/instalacao.json` (`etapa`: `login`,
+   `agendando`, `teste`, `pronto`, ou `login_nao_feito`/`erro_agendar`) e `LinkedInConvites/instalacao.log`.
    O instalador baixa o projeto em `~/linkedin-convites-diarios`, prepara o Python, abre o login,
-   manda os convites de hoje, reporta erro se houver, e só então liga os agendamentos. Se o login não
-   for feito em 10 min, ele para sem agendar nada: rode de novo.
+   liga os agendamentos (antes do teste, para não ficar desligado se algo interromper), manda os
+   convites de hoje e reporta erro se houver. Se o login não for feito em 10 min, ele para sem agendar
+   nada: rode de novo. Para mudar os horários: `"horarios_convites": ["08:00"]` e
+   `"horarios_vigia": ["09:00"]` no `config.json`, e rode o instalador de novo.
    Linux sem interface gráfica não serve: o login precisa de uma janela de navegador.
 5. **Mostre o resultado**: `PY --status` e o conteúdo de `LinkedInConvites/ultima_execucao.json`
    (status, quantos saíram, por que pulou). Se o status não for `ok`, siga "Quando os convites param".
@@ -104,7 +109,8 @@ Rodar de novo atualiza e mantém config, login e histórico.
 - Cada execução grava `ultima_execucao.json` e uma linha em `execucoes.jsonl` com `status`
   (`ok`, `parcial`, `falhou`, `erro`, `nao_logado`, `limite_linkedin`, `nada_a_fazer`), enviados,
   pendentes, motivos dos pulos e o caminho do diagnóstico.
-- Às 18h30 o agendador roda `vigia.py`:
+- Às 9h e ao entrar no computador o agendador roda `vigia.py`. Se o robô ainda não rodou hoje (ou está
+  rodando), ele roda/espera o robô primeiro e só então decide:
   - `ok` / `nada_a_fazer` / `limite_linkedin`: não faz nada.
   - `nao_logado`: só avisa a pessoa (login é sempre humano).
   - `falhou` / `erro` / `parcial`, ou o robô sem rodar há mais de 36h: faz backup, chama a IA com

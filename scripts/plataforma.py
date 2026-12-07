@@ -60,9 +60,25 @@ def avisar(titulo: str, texto: str) -> None:
 
 
 # -------------------------------- agendador ---------------------------------
-# Dois trabalhos: "convites" (ao entrar no computador + 10h + 17h) e "vigia" (18h30).
+# Dois trabalhos, os dois tambem rodam ao entrar no computador:
+#   "convites": manda os convites (padrao 08:00)
+#   "vigia": confere se deu certo, roda o que faltou e conserta se quebrou (padrao 09:00)
+# Horarios mudam em config.json: "horarios_convites": ["08:00"], "horarios_vigia": ["09:00"].
 
-HORARIOS = {"convites": ["10:00", "17:00"], "vigia": ["18:30"]}
+HORARIOS_PADRAO = {"convites": ["08:00"], "vigia": ["09:00"]}
+
+
+def horarios(trabalho: str) -> list[str]:
+    h = ler_config().get(f"horarios_{trabalho}") or HORARIOS_PADRAO[trabalho]
+    return [f"{int(x.split(':')[0]):02d}:{int(x.split(':')[1]):02d}" for x in h]
+
+
+class _Horarios(dict):
+    def __missing__(self, trabalho):
+        return horarios(trabalho)
+
+
+HORARIOS = _Horarios()
 
 
 def _comando(trabalho: str) -> list[str]:
@@ -90,7 +106,7 @@ def _mac_instalar(trabalho: str) -> None:
         f"<dict><key>Hour</key><integer>{int(h[:2])}</integer><key>Minute</key><integer>{int(h[3:])}</integer></dict>"
         for h in HORARIOS[trabalho])
     args = "".join(f"<string>{a}</string>" for a in _comando(trabalho))
-    carregar = "<key>RunAtLoad</key><true/>" if trabalho == "convites" else ""
+    carregar = "<key>RunAtLoad</key><true/>"
     log = DESTINO / ("launchd.log" if trabalho == "convites" else "vigia.log")
     plist.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -132,7 +148,7 @@ def _linux_instalar(trabalho: str) -> None:
             f"[Unit]\nDescription=LinkedIn convites ({trabalho})\n\n[Service]\nType=oneshot\n"
             f"WorkingDirectory={DESTINO}\nExecStart={cmd}\n", encoding="utf-8")
         cal = "\n".join(f"OnCalendar=*-*-* {h}:00" for h in HORARIOS[trabalho])
-        boot = "OnStartupSec=2min\n" if trabalho == "convites" else ""
+        boot = "OnStartupSec=2min\n" if trabalho == "convites" else "OnStartupSec=5min\n"
         (pasta / f"{unidade}.timer").write_text(
             f"[Unit]\nDescription=LinkedIn convites ({trabalho})\n\n[Timer]\n{cal}\n{boot}Persistent=true\n\n"
             "[Install]\nWantedBy=timers.target\n", encoding="utf-8")
@@ -149,8 +165,8 @@ def _linux_instalar(trabalho: str) -> None:
     cmd = " ".join(f'"{a}"' for a in _comando(trabalho)) + f' >> "{DESTINO}/{trabalho}-cron.log" 2>&1'
     for h in HORARIOS[trabalho]:
         linhas.append(f"{int(h[3:])} {int(h[:2])} * * * cd \"{DESTINO}\" && {cmd} {marca}")
-    if trabalho == "convites":
-        linhas.append(f"@reboot sleep 120 && cd \"{DESTINO}\" && {cmd} {marca}")
+    espera = 120 if trabalho == "convites" else 300
+    linhas.append(f"@reboot sleep {espera} && cd \"{DESTINO}\" && {cmd} {marca}")
     subprocess.run(["crontab", "-"], input="\n".join(linhas) + "\n", text=True, check=True)
 
 
@@ -171,11 +187,12 @@ def _win_tarefas(trabalho: str) -> list[str]:
     return [f"LinkedInConvites-{trabalho}-{h.replace(':', '')}" for h in HORARIOS[trabalho]]
 
 
-def _win_inicializar() -> Path:
+def _win_inicializar(trabalho: str = "convites") -> Path:
     """Ao entrar no Windows: um .vbs na pasta Inicializar (nao precisa de admin, sem janela)."""
     import os
     appdata = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-    return appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "LinkedInConvites.vbs"
+    nome = "LinkedInConvites.vbs" if trabalho == "convites" else "LinkedInConvites-vigia.vbs"
+    return appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / nome
 
 
 def _win_instalar(trabalho: str) -> None:
@@ -185,12 +202,13 @@ def _win_instalar(trabalho: str) -> None:
         h = nome.rsplit("-", 1)[1]
         subprocess.run(["schtasks", "/create", "/f", "/tn", nome, "/tr", cmd, "/sc", "daily",
                         "/st", f"{h[:2]}:{h[2:]}"], check=True, capture_output=True)
-    if trabalho == "convites":
-        vbs = _win_inicializar()
+    if True:
+        vbs = _win_inicializar(trabalho)
         vbs.parent.mkdir(parents=True, exist_ok=True)
         linha = cmd.replace('"', '""')
+        espera = 120000 if trabalho == "convites" else 300000
         vbs.write_text(
-            "WScript.Sleep 120000\r\n"
+            f"WScript.Sleep {espera}\r\n"
             f'CreateObject("WScript.Shell").CurrentDirectory = "{DESTINO}"\r\n'
             f'CreateObject("WScript.Shell").Run "{linha}", 0, False\r\n', encoding="utf-8")
 
@@ -198,8 +216,7 @@ def _win_instalar(trabalho: str) -> None:
 def _win_remover(trabalho: str) -> None:
     for nome in _win_tarefas(trabalho):
         subprocess.run(["schtasks", "/delete", "/f", "/tn", nome], capture_output=True)
-    if trabalho == "convites":
-        _win_inicializar().unlink(missing_ok=True)
+    _win_inicializar(trabalho).unlink(missing_ok=True)
 
 
 def agendar(trabalho: str) -> None:

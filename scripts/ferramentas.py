@@ -28,9 +28,11 @@ PY = str(_venv) if _venv.exists() else sys.executable
 
 
 def esperar_execucao(max_min: int = 120) -> None:
-    trava = PASTA / ".rodando"
+    """Espera o robo terminar se estiver rodando. Trava de processo morto e ignorada (e apagada)."""
     for _ in range(max_min):
-        if not trava.exists() or time.time() - trava.stat().st_mtime > 3 * 3600:
+        r = subprocess.run([PY, "-c", "import convites,sys; sys.exit(0 if convites.trava_ativa() else 1)"],
+                           cwd=PASTA, capture_output=True)
+        if r.returncode != 0:
             return
         time.sleep(60)
 
