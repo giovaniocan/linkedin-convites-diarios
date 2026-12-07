@@ -46,7 +46,7 @@ PADRAO = {
     "max_paginas_por_termo": 10,
     "navegador_visivel": False,  # True abre uma janela do Chrome enquanto roda
     "min_conexoes_em_comum": 1,  # so convida quem tem pelo menos N conexoes em comum (0 = qualquer um)
-    "avisar_no_mac": True,       # notificacao do macOS quando algo der errado ou no fim do dia
+    "avisar_no_mac": True,       # notificacao do sistema (Mac/Windows/Linux) quando algo der errado ou no fim do dia
     # Jeitos de achar as coisas na pagina. Se o LinkedIn mudar, ajuste aqui.
     "seletores": {
         # CSS dos botoes "Conectar" na busca (tentados em ordem, usa o 1o que achar algo)
@@ -85,11 +85,55 @@ PERFIL = PASTA / "perfil-navegador"
 ESTADO = PASTA / "estado.json"
 LOG = PASTA / "convites.log"
 TRAVA = PASTA / ".rodando"
+RODANDO = 4  # codigo de saida quando outra execucao ja esta rodando
+
+
+def processo_vivo(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        codigo = ctypes.c_ulong()
+        ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(codigo))
+        ctypes.windll.kernel32.CloseHandle(h)
+        return codigo.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def trava_ativa() -> bool:
+    """True se outra execucao esta rodando de verdade. Trava de processo morto e apagada."""
+    if not TRAVA.exists():
+        return False
+    try:
+        pid = int(TRAVA.read_text().strip() or 0)
+    except (ValueError, OSError):
+        pid = 0
+    if processo_vivo(pid) and time.time() - TRAVA.stat().st_mtime < 6 * 3600:
+        return True
+    try:
+        TRAVA.unlink()
+    except OSError:
+        pass
+    return False
+
+
 DIAGNOSTICO = PASTA / "diagnostico"
 
 ENVIAR = re.compile("^(" + "|".join(re.escape(t) for t in SEL["botao_enviar_texto"]) + ")$", re.I)
 # Janelinhas que pedem e-mail ou "como voce conhece": pula a pessoa
-PEDE_MAIS = re.compile(r"(e-?mail|como voc[eê] conhece|how do you know)", re.I)
+PEDE_MAIS = re.compile(r"(e-?mail|como voc[eê] conhece|se conhecem|how do you know|know each other)", re.I)
+DIALOGO = '[role="dialog"]:visible, [role="alertdialog"]:visible'
+CAMPO_EMAIL = 'input[type="email"], input[name*="email" i], input[id*="email" i]'
+FECHAR = re.compile(r"^(Fechar|Dismiss|Close|Descartar|Discard)", re.I)
 ENVIADO_OK = re.compile(r"(Pendente|Pending|Convite enviado|Invitation sent)", re.I)
 LIMITE = re.compile(r"(weekly invitation limit|limite semanal de convites|reached the weekly|atingiu o limite)", re.I)
 
@@ -102,13 +146,15 @@ def log(msg: str) -> None:
 
 
 def avisar(titulo: str, texto: str) -> None:
-    """Notificacao do macOS (nao faz nada em outros sistemas)."""
-    if not AVISAR or sys.platform != "darwin":
+    """Notificacao do sistema (Mac, Windows ou Linux)."""
+    if not AVISAR:
         return
-    import subprocess
-    t = texto.replace('"', "'")
-    subprocess.run(["osascript", "-e", f'display notification "{t}" with title "{titulo}"'],
-                   capture_output=True)
+    try:
+        sys.path.insert(0, str(PASTA))
+        import plataforma
+        plataforma.avisar(titulo, texto)
+    except Exception:
+        pass
 
 
 EXECUCOES = PASTA / "execucoes.jsonl"
@@ -275,6 +321,54 @@ def url_busca(termo: str, pagina: int) -> str:
             + quote(termo) + "&network=" + rede + "&page=" + str(pagina))
 
 
+def dialogos(page):
+    return page.locator(DIALOGO)
+
+
+def esperar_dialogo(page, ms: int = 5000) -> bool:
+    try:
+        dialogos(page).first.wait_for(state="visible", timeout=ms)
+        return True
+    except Exception:
+        return False
+
+
+def dialogo_pede_mais(page) -> bool:
+    """Janela que pede e-mail ou 'como voce conhece': nao da para enviar sem nota."""
+    d = dialogos(page)
+    for i in range(d.count()):
+        caixa = d.nth(i)
+        try:
+            if PEDE_MAIS.search(caixa.inner_text() or "") or caixa.locator(CAMPO_EMAIL).count():
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def fechar_dialogos(page) -> bool:
+    """Fecha janelas abertas (Esc, depois o X ou 'Descartar'). True se nao sobrou nenhuma."""
+    for _ in range(3):
+        if dialogos(page).count() == 0:
+            return True
+        try:
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(800)
+        except Exception:
+            pass
+        d = dialogos(page)
+        if d.count() == 0:
+            return True
+        try:
+            x = d.last.get_by_role("button", name=FECHAR)
+            if x.count():
+                x.first.click(timeout=3000)
+                page.wait_for_timeout(800)
+        except Exception:
+            pass
+    return dialogos(page).count() == 0
+
+
 def pausa(a: float, b: float) -> None:
     time.sleep(random.uniform(a, b))
 
@@ -308,6 +402,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                 if enviados >= meta:
                     return enviados
                 b = botoes.nth(i)
+                etapa = "ler card"
                 try:
                     rotulo = (b.get_attribute("aria-label") or b.inner_text() or "").strip()
                     card = b.evaluate(CARD_JS, args_card(), timeout=5000) or {}
@@ -319,6 +414,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                     if MIN_EM_COMUM > 0 and conexoes_em_comum(texto_card) < MIN_EM_COMUM:
                         motivos["sem_conexoes_em_comum"] = motivos.get("sem_conexoes_em_comum", 0) + 1
                         continue
+                    etapa = "clicar Conectar"
                     b.scroll_into_view_if_needed()
                     pausa(1, 3)
                     b.click()
@@ -328,25 +424,46 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                         e["bloqueado_ate"] = (hoje + timedelta(days=7)).isoformat()
                         avisar("Convites LinkedIn", "LinkedIn avisou limite semanal. Pausado por 7 dias.")
                         return enviados
-                    dialogo = page.locator('[role="dialog"], [role="alertdialog"]')
-                    if dialogo.count() and PEDE_MAIS.search(dialogo.first.inner_text() or ""):
+                    esperar_dialogo(page)
+                    if dialogo_pede_mais(page):
                         motivos["pede_email_ou_como_conhece"] = motivos.get("pede_email_ou_como_conhece", 0) + 1
-                        page.keyboard.press("Escape")
+                        fechar_dialogos(page)
                         continue
-                    enviar = page.get_by_role("button", name=ENVIAR)
+                    etapa = "achar botao Enviar"
+                    d = dialogos(page)
+                    enviar = d.last.get_by_role("button", name=ENVIAR) if d.count() else page.get_by_role("button", name=ENVIAR)
+                    if enviar.count() and not enviar.first.is_enabled():
+                        # "Enviar sem nota" cinza: o LinkedIn quer e-mail ou nota. Pula a pessoa.
+                        motivos["pede_email_ou_como_conhece"] = motivos.get("pede_email_ou_como_conhece", 0) + 1
+                        fechar_dialogos(page)
+                        continue
                     if enviar.count() == 0:
                         motivos["sem_botao_enviar"] = motivos.get("sem_botao_enviar", 0) + 1
                         if motivos["sem_botao_enviar"] == 3 and not motivos.get("diag_envio"):
                             motivos["diag_envio"] = str(salvar_diagnostico(page, "clicou Conectar mas nao achou o botao de enviar"))
-                        page.keyboard.press("Escape")
+                        fechar_dialogos(page)
                         continue
-                    enviar.first.click()
+                    etapa = "clicar Enviar"
+                    enviar.first.click(timeout=10000)
                     page.wait_for_timeout(2000)
                     if page.get_by_text(LIMITE).count():
                         log("LinkedIn avisou limite semanal. Parando ate a semana que vem.")
                         e["bloqueado_ate"] = (hoje + timedelta(days=7)).isoformat()
                         avisar("Convites LinkedIn", "LinkedIn avisou limite semanal. Pausado por 7 dias.")
                         return enviados
+                    etapa = "confirmar envio"
+                    for _ in range(6):  # a janela fecha quando o convite sai
+                        if dialogos(page).count() == 0 or dialogo_pede_mais(page):
+                            break
+                        page.wait_for_timeout(1000)
+                    if dialogos(page).count():
+                        # janela continua aberta: o convite NAO saiu. Nao conta como enviado.
+                        chave = "pede_email_ou_como_conhece" if dialogo_pede_mais(page) else "envio_nao_confirmado"
+                        motivos[chave] = motivos.get(chave, 0) + 1
+                        if chave == "envio_nao_confirmado" and not motivos.get("diag_confirmacao"):
+                            motivos["diag_confirmacao"] = str(salvar_diagnostico(page, "clicou Enviar mas a janela nao fechou"))
+                        fechar_dialogos(page)
+                        continue
                     nome = re.sub(r"^(Invite|Convidar)\s+|\s+(to connect|para se conectar)$", "", rotulo)
                     if nome == rotulo and card.get("nome"):  # botao sem o nome no rotulo
                         nome = card["nome"]
@@ -362,9 +479,18 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                     pausa(*PAUSA_ENTRE_CONVITES)
                 except Exception as erro:  # um card quebrado nao derruba o resto
                     motivos["erro"] = motivos.get("erro", 0) + 1
-                    log(f"Pulei um perfil: {erro.__class__.__name__}")
+                    por_etapa = motivos.setdefault("erros_por_etapa", {})
+                    por_etapa[etapa] = por_etapa.get(etapa, 0) + 1
+                    log(f"Pulei um perfil: {erro.__class__.__name__} em '{etapa}'")
+                    if not motivos.get("diag_erro"):  # guarda a 1a falha para entender depois
+                        try:
+                            motivos["diag_erro"] = str(salvar_diagnostico(
+                                page, f"{erro.__class__.__name__} em '{etapa}'",
+                                {"erro": str(erro)[:800], "termo": termo, "pagina": pagina}))
+                        except Exception:
+                            pass
                     try:
-                        page.keyboard.press("Escape")
+                        fechar_dialogos(page)
                     except Exception:
                         pass
     return enviados
@@ -423,9 +549,11 @@ def main() -> int:
             print(f"  {x['dia']}  {x['nome']}")
         return 0
 
-    if TRAVA.exists() and time.time() - TRAVA.stat().st_mtime < 3 * 3600:
+    if trava_ativa():
         print("Ja tem uma execucao rodando.")
-        return 0
+        if not (a.login or a.diagnostico):
+            log("Outra execucao ja esta rodando; esta saiu sem fazer nada.")
+        return RODANDO
     TRAVA.write_text(str(os.getpid()))
     try:
         return _rodar(a, e, hoje)
@@ -511,7 +639,7 @@ def _rodar(a, e: dict, hoje: date) -> int:
             motivos: dict = {}
             n = enviar_convites(page, e, meta, hoje, motivos)
             salvar_estado(e)
-            pulos = {k: v for k, v in motivos.items() if k not in ("jeito", "diag_salvo", "diag_envio", "paginas")}
+            pulos = {k: v for k, v in motivos.items() if k not in ("jeito", "diag_salvo", "diag_envio", "diag_erro", "paginas")}
             log(f"Fim: {n} convites enviados hoje. Pendentes: {e['divida']}. Pulados: {pulos}")
             if n == 0 and meta > 0:
                 pasta = motivos.get("diag_salvo") or motivos.get("diag_envio") or str(salvar_diagnostico(page, "0 convites enviados", motivos))
@@ -529,7 +657,7 @@ def _rodar(a, e: dict, hoje: date) -> int:
                 st = "ok"
             registrar(st, teste=a.teste, meta=meta, enviados=n, pendentes=e["divida"], pulados=pulos,
                       jeito=motivos.get("jeito"),
-                      diagnostico=motivos.get("diag_salvo") or motivos.get("diag_envio"))
+                      diagnostico=motivos.get("diag_salvo") or motivos.get("diag_envio") or motivos.get("diag_erro"))
             ctx.close()
     return 0
 

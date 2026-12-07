@@ -2,14 +2,15 @@
 
 <p align="center">
   <b>Mande convites de conexão para recrutadores todo santo dia, sem lembrar, sem abrir nada.</b><br>
-  Roda sozinho no seu Mac e, se o LinkedIn mudar o site, uma IA conserta o script sozinha.
+  Roda sozinho no seu computador e, se o LinkedIn mudar o site, uma IA conserta o robô sozinha.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-suportado-000000?logo=apple&logoColor=white" alt="macOS">
-  <img src="https://img.shields.io/badge/Claude-Skill-D97757" alt="Claude Skill">
+  <img src="https://img.shields.io/badge/Windows-suportado-0078D6?logo=windows&logoColor=white" alt="Windows">
+  <img src="https://img.shields.io/badge/Linux-suportado-FCC624?logo=linux&logoColor=black" alt="Linux">
+  <img src="https://img.shields.io/badge/IA-Claude%20%7C%20Codex%20%7C%20Gemini%20%7C%20outras-D97757" alt="Qualquer IA">
   <img src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/Playwright-automação-2EAD33?logo=playwright&logoColor=white" alt="Playwright">
   <img src="https://img.shields.io/badge/licença-MIT-22C55E" alt="MIT">
 </p>
 
@@ -19,12 +20,13 @@
 
 - 🔎 **Busca** no LinkedIn os termos que você escolher (padrão: `tech recruiter`, `IT recruiter`, `LATAM recruiter`).
 - 🤝 **Só convida quem tem conexões em comum** com você (2º grau). Quem não tem, ele pula.
-- 📅 **15 convites por dia**, todo dia. Ficou dias sem ligar o Mac? Ele compensa, com teto de 30 por dia e 100 por semana.
+- 📅 **15 convites por dia**, todo dia. Ficou dias sem ligar o computador? Ele compensa, com teto de 30 por dia e 100 por semana.
 - 🚫 **Nunca repete** ninguém: guarda a lista de quem já foi convidado.
-- 🖥️ **Roda sozinho**: o próprio macOS chama o script ao ligar e às 10h e 17h. Não precisa abrir o Claude nem deixar nada aberto.
-- 🩺 **Vigia que se conserta sozinho**: às 18h30 ele confere o relatório do dia. Se quebrou, chama o Claude Code no seu Mac para arrumar, testa sem mandar convite e só mantém a mudança se funcionar.
-- 🔔 **Notificação no Mac** com quantos convites saíram, ou avisando se algo precisa de você.
-- 🔐 **Seu login fica só no seu Mac.** Você loga uma vez numa janela do Chrome; nenhuma senha ou cookie vai para lugar nenhum.
+- 🖥️ **Roda sozinho** em **Mac, Windows e Linux**: o agendador do próprio sistema chama o robô às 8h da manhã (e ao ligar o computador, se às 8h ele estava desligado). Não precisa deixar nenhuma IA aberta.
+- 🩺 **Vigia que se conserta sozinho**: às 9h (e ao ligar o computador) ele confere o relatório do dia. Se quebrou, chama a IA que você tiver (Claude Code, Codex, Gemini CLI ou outra) para arrumar, testa sem mandar convite e só mantém a mudança se funcionar.
+- 🐞 **Avisa o autor**: se a primeira execução ou o conserto falharem, abre uma issue aqui só com dados técnicos, para a correção chegar para todo mundo.
+- 🔔 **Notificação** no sistema com quantos convites saíram, ou avisando se algo precisa de você.
+- 🔐 **Seu login fica só no seu computador.** Você loga uma vez numa janela do navegador; nenhuma senha ou cookie vai para lugar nenhum.
 
 ## ⚠️ Antes de usar
 
@@ -34,48 +36,58 @@ Use por sua conta e risco.
 
 ## 📦 Instalação
 
-Você precisa de um **Mac** com **Python 3** (`python3 --version` no Terminal; se não tiver,
-[baixe aqui](https://www.python.org/downloads/macos/)). Google Chrome é recomendado.
+Precisa de **Python 3.9+** ([baixar](https://www.python.org/downloads/); no Windows marque *Add python.exe to PATH*).
+Google Chrome é recomendado (sem ele, o instalador baixa o Chromium). No Linux, precisa de interface gráfica para o login.
 
-### Opção 1: pelo Claude (instala sozinho)
+### Opção 1: pedindo para a sua IA (instala sozinho)
 
-1. Clique em **Code → Download ZIP** nesta página.
-2. No Claude, vá em **Customize → Skills → Upload** e suba o zip. (No Claude Code:
-   `git clone https://github.com/giovaniocan/linkedin-convites-diarios ~/.claude/skills/linkedin-convites-diarios`)
-3. Diga: _"instala os convites do LinkedIn"_.
+Funciona com qualquer agente que rode comandos no seu computador: Claude (Code ou desktop), Codex, Gemini CLI, Cursor...
 
-O Claude explica o que vai fazer, pede seu ok **uma vez** e faz o resto sozinho: baixa tudo, abre o
-Chrome para você logar no LinkedIn, manda os convites do dia como teste, liga os agendamentos e
-te mostra o resultado. Funciona onde o Claude consegue rodar comandos no seu Mac (Claude Code,
-Claude desktop ou conectado ao seu computador).
+- **Claude**: baixe o zip (**Code → Download ZIP**) e suba em **Customize → Skills**, ou no Claude Code:
+  `git clone https://github.com/giovaniocan/linkedin-convites-diarios ~/.claude/skills/linkedin-convites-diarios`
+- **Outras IAs**: clone o repositório e abra a IA dentro da pasta (ela lê o `AGENTS.md`/`GEMINI.md`), ou cole o link deste repo e peça.
 
-### Opção 2: um comando no Terminal
+Depois diga: _"instala os convites do LinkedIn"_. A IA explica o que vai fazer, pede seu ok **uma vez** e faz o resto:
+baixa tudo, abre o navegador para você logar no LinkedIn, manda os convites do dia como teste, liga os agendamentos e te mostra o resultado.
+
+### Opção 2: um comando
+
+**Mac e Linux** (Terminal):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.sh | bash
 ```
 
-Uma janela do Chrome abre no LinkedIn: faça o login (inclusive o código de 2 fatores, se tiver).
-O script percebe sozinho quando você entrou e **já manda os convites do dia como teste** (15 a 20 min,
-com pausas). No fim ele mostra o resultado. Se der errado, ele abre automaticamente uma issue neste
-repositório com dados técnicos (sem nomes, links ou login) para o problema ser corrigido para todo mundo.
+**Windows** (PowerShell):
 
-Opções: `... | bash -s -- --login` para logar de novo, `... | bash -s -- --sem-teste` para não mandar convites na hora.
+```powershell
+irm https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.ps1 | iex
+```
+
+Uma janela do navegador abre no LinkedIn: faça o login (inclusive o código de 2 fatores, se tiver).
+O robô percebe sozinho quando você entrou e **já manda os convites do dia como teste** (15 a 20 min,
+com pausas). No fim ele mostra o resultado e liga os agendamentos. Se der errado, abre uma issue
+aqui com dados técnicos (sem nomes, links ou login).
+
+Opções: `--login` (logar de novo) e `--sem-teste` (não manda convites na hora). No Mac/Linux:
+`... | bash -s -- --login`. No Windows: baixe o `instalar.ps1` e rode `.\instalar.ps1 --login`.
 
 ### Conserto automático (recomendado)
 
-O vigia usa o [Claude Code](https://code.claude.com/docs/en/setup). Instale e faça login uma vez:
+O vigia usa a primeira destas IAs que achar instalada e logada no computador:
 
-```bash
-curl -fsSL https://claude.ai/install.sh | bash
-claude   # faça login e feche
-```
+| IA | Instalar | Como o vigia chama |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/setup) | `curl -fsSL https://claude.ai/install.sh \| bash` e `claude` para logar | `claude -p`, só podendo editar a pasta do robô e rodar `ferramentas.py` |
+| [Codex](https://developers.openai.com/codex/cli) | `npm i -g @openai/codex` e `codex` para logar | `codex exec --sandbox workspace-write` |
+| [Gemini CLI](https://geminicli.com) | `npm i -g @google/gemini-cli` e `gemini` para logar | `gemini --approval-mode=yolo -p` |
+| Outra | — | o que você puser em `comando_ia` no config |
 
-Depois rode o comando da Opção 2 de novo para o vigia achar o Claude Code. Sem ele, o vigia só te avisa por notificação.
+Instalou a IA depois? Rode o instalador de novo para o vigia achar. Sem nenhuma, o vigia só te avisa por notificação.
 
 ## ⚙️ Personalizar
 
-Edite `~/LinkedInConvites/config.json` (`open -e ~/LinkedInConvites/config.json`):
+Edite `LinkedInConvites/config.json` na sua pasta de usuário:
 
 | Chave | Padrão | O que é |
 |---|---|---|
@@ -85,63 +97,70 @@ Edite `~/LinkedInConvites/config.json` (`open -e ~/LinkedInConvites/config.json`
 | `min_conexoes_em_comum` | `1` | `0` libera qualquer um (inclusive 3º grau) |
 | `dias_que_contam` | todos | `[0,1,2,3,4]` = só dias úteis |
 | `navegador_visivel` | `false` | `true` mostra a janela enquanto roda |
-| `seletores` | — | Como achar os botões na página (o vigia ajusta aqui quando o LinkedIn muda) |
-| `comando_ia` | Claude Code | Outra IA para o conserto, ex. `"codex exec {prompt}"` |
+| `ia` | automático | Fixa a IA do conserto: `"claude"`, `"codex"` ou `"gemini"` |
+| `comando_ia` | — | Qualquer outra IA, ex. `"aider --yes --message {prompt}"` |
 | `repo_issues` | este repo | Onde abrir issue quando der erro. `""` desliga |
+| `seletores` | — | Como achar os botões na página (o vigia ajusta aqui quando o LinkedIn muda) |
 
 ## 🧰 Comandos úteis
 
 ```bash
-PY="$HOME/LinkedInConvites/.venv/bin/python $HOME/LinkedInConvites/convites.py"
-$PY --status        # o que já foi feito e o que está pendente
-$PY --diagnostico   # olha a busca sem clicar em nada e salva um relatório
-$PY --teste         # manda 1 convite com a janela visível
-$PY --login         # logar de novo
-tail -50 ~/LinkedInConvites/convites.log   # histórico dos convites
-tail -50 ~/LinkedInConvites/vigia.log      # histórico do vigia
-bash ~/LinkedInConvites/vigia.sh --forcar  # testa o conserto automático
+# Mac/Linux (no Windows: %USERPROFILE%\LinkedInConvites\.venv\Scripts\python.exe ...)
+PY="$HOME/LinkedInConvites/.venv/bin/python"
+$PY ~/LinkedInConvites/convites.py --status        # o que já foi feito e o que está pendente
+$PY ~/LinkedInConvites/convites.py --diagnostico   # olha a busca sem clicar e salva um relatório
+$PY ~/LinkedInConvites/convites.py --teste         # manda 1 convite com a janela visível
+$PY ~/LinkedInConvites/vigia.py --forcar           # testa o conserto automático
+python3 ~/linkedin-convites-diarios/scripts/instalar.py --desinstalar   # desligar
 ```
 
-Para desligar: `bash ~/linkedin-convites-diarios/scripts/desinstalar_mac.sh`. Para atualizar: rode o comando da Opção 2 de novo (config, login e histórico ficam).
+Para atualizar: rode o comando de instalação de novo (config, login e histórico ficam).
 
 ## 🛠️ Como funciona por dentro
 
 ```
- launchd (ao ligar, 10h, 17h)          launchd (18h30)
+ agendador do sistema                     agendador do sistema
+ (8h e ao entrar)                         (9h e ao entrar)
             │                                 │
             ▼                                 ▼
-      convites.py  ──► execucoes.jsonl ──►  vigia.sh
+      convites.py  ──► execucoes.jsonl ──►  vigia.py
    (busca, filtra,     (status, enviados,     │  ok? não faz nada
-    convida, loga)      pulos, diagnóstico)   │  quebrou? backup → Claude Code
+    convida, loga)      pulos, diagnóstico)   │  quebrou? backup → sua IA
                                               │     lê REPARO.md, ajusta config/script,
-                                              │     valida sem clicar (ferramentas.sh)
+                                              │     valida sem clicar (ferramentas.py)
                                               ▼
                                      validou → manda os pendentes
                                      não validou → volta o backup, te avisa
                                                    e abre uma issue neste repo
 ```
 
-A IA de conserto só pode ler e editar a pasta `~/LinkedInConvites` e rodar `ferramentas.sh`
-(relatório, diagnóstico, validar, backup, restaurar). Nada ali envia convite ou mexe no seu login.
+| Sistema | Agendador | Notificação |
+|---|---|---|
+| macOS | launchd (`~/Library/LaunchAgents`) | Central de Notificações |
+| Windows | Agendador de Tarefas + pasta Inicializar | balão do Windows |
+| Linux | systemd `--user` (ou crontab) | `notify-send` |
 
 | Arquivo | Para quê |
 |---|---|
-| `SKILL.md` | Instruções da skill para o Claude (instalar sozinho, ajustar, consertar) |
-| `instalar.sh` | Instalador de uma linha (baixa o projeto e roda o do Mac) |
+| `SKILL.md` | Instruções para a IA (instalar sozinha, ajustar, consertar) |
+| `AGENTS.md` / `GEMINI.md` | Ponteiro para o SKILL.md em outros agentes |
+| `instalar.sh` / `instalar.ps1` | Instalador de uma linha (Mac/Linux / Windows) |
+| `scripts/instalar.py` | Instala, faz o login, primeiro teste e agendamentos |
 | `scripts/convites.py` | O robô (Python + Playwright) |
-| `scripts/instalar_mac.sh` / `desinstalar_mac.sh` | Instala/remove os agendamentos |
-| `scripts/vigia.sh` | Checagem diária e conserto automático |
-| `scripts/ferramentas.sh` | O que a IA de conserto pode rodar |
+| `scripts/vigia.py` | Checagem diária e conserto automático |
+| `scripts/ferramentas.py` | O que a IA de conserto pode rodar (nada manda convite) |
 | `scripts/REPARO.md` | Instruções que a IA de conserto recebe |
 | `scripts/reportar.py` | Abre issue aqui quando a 1ª execução ou o conserto falham |
+| `scripts/plataforma.py` | Diferenças entre sistemas e IAs |
 | `scripts/config.exemplo.json` | Configuração padrão |
 
 ## 🤔 Problemas comuns
 
-- **"Nao esta logado"** → `curl -fsSL https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main/instalar.sh | bash -s -- --login`.
-- **Notificação "Nenhum convite enviado"** → o vigia tenta consertar às 18h30. Para ver na hora: `$PY --diagnostico`.
+- **"Nao esta logado"** → rode o instalador com `--login`.
+- **Notificação "Nenhum convite enviado"** → o vigia tenta consertar sozinho. Para ver na hora: `--diagnostico`.
 - **Poucos convites por dia** → no 2º grau aparecem menos botões "Conectar"; adicione mais `termos` ou aumente `max_paginas_por_termo`.
-- **Windows/Linux** → ainda não tem instalador, mas o `convites.py` roda em qualquer sistema com Python e Playwright.
+- **Linux sem systemd nem cron** → instale o cron (`sudo apt install cron`) e rode o instalador de novo.
+- **A IA do vigia está deslogada** → abra ela no terminal uma vez e faça login.
 
 ## 📄 Licença
 
