@@ -25,7 +25,10 @@
   "max_paginas_por_termo": 10,
   "navegador_visivel": false,
   "avisar_no_mac": true,
+  "salvar_diagnostico_bruto": false,
+  "permitir_ia_editar_codigo": false,
   "horarios_convites": ["08:00"],
+  "atraso_aleatorio_min": 90,
   "horarios_vigia": ["09:00"],
   "ia": "",
   "comando_ia": "",
@@ -50,5 +53,6 @@
     ],
     "link_perfil_css": "a[href*=\"/in/\"]"
   },
-  "repo_issues": "giovaniocan/linkedin-convites-diarios"
+  "repo_issues": "giovaniocan/linkedin-convites-diarios",
+  "reportar_com_gh": false
 }

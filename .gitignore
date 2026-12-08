@@ -9,6 +9,8 @@ vigia.json
 *.log
 diagnostico/
 backups/
+conserto/
+.pytest_cache/
 .venv/
 .rodando
 __pycache__/

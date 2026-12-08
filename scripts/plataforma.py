@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,51 @@ def pythonw_do_venv(pasta: Path = DESTINO) -> Path:
         w = pasta / ".venv" / "Scripts" / "pythonw.exe"
         return w if w.exists() else python_do_venv(pasta)
     return python_do_venv(pasta)
+
+
+# --------------------- mascara de texto de outras pessoas ---------------------
+# Nome, headline e qualquer texto de perfil sao escritos por terceiros. Se a IA de conserto
+# lesse isso, um perfil poderia esconder instrucoes ali (prompt injection). Por isso tudo que
+# vai para a IA passa por esta mascara: so ficam numeros e palavras desta lista, o resto vira <x>.
+PALAVRAS_OK = sorted({
+    "convidar", "convite", "convites", "invite", "invitation", "invitations", "para", "se", "conectar",
+    "to", "connect", "seguir", "seguindo", "follow", "following", "mensagem", "message", "enviar",
+    "enviado", "send", "sent", "sem", "nota", "without", "a", "an", "note", "now", "agora", "pendente",
+    "pending", "mais", "more", "ações", "acoes", "actions", "fechar", "dismiss", "close", "descartar",
+    "discard", "conexão", "conexao", "conexões", "conexoes", "em", "comum", "mutual", "connection",
+    "connections", "other", "outra", "outras", "outro", "outros", "e", "and", "is", "are", "é", "são",
+    "sao", "ver", "view", "perfil", "profile", "de", "do", "da", "of", "the", "o", "os", "as", "um",
+    "uma", "adicionar", "add", "limite", "limit", "weekly", "semanal", "próxima", "proxima", "next",
+    "anterior", "previous", "página", "pagina", "page", "resultados", "results", "pessoas", "people",
+    "grau", "degree", "nd", "rd", "st", "th", "º", "ª", "premium", "verificado", "verified", "salvar",
+    "save", "remover", "remove", "ok", "cancelar", "cancel", "sim", "yes", "não", "nao", "no",
+})
+
+
+def mascarar(texto: str, limite: int = 160) -> str:
+    def troca(m: re.Match) -> str:
+        p = m.group(0)
+        return p if p.isdigit() or p.lower() in PALAVRAS_OK else "<x>"
+    t = re.sub(r"[^\W_]+", troca, texto or "")
+    t = re.sub(r"<x>(?:[\s,.&'-]*<x>)+", "<x>", t)
+    t = re.sub(r"[^\w\s<>.,&()'/:+-]", "", t)  # sem simbolos estranhos
+    return " ".join(t.split())[:limite]
+
+
+def limpar_para_ia(texto: str, limite: int = 3000) -> str:
+    """Erros do Playwright podem trazer pedacos da pagina (tags, textos entre aspas).
+    Passa esses pedacos pela mascara antes de mostrar para a IA."""
+    t = re.sub(r"https?://[^\s\"'<>]+", "<url>", texto or "")
+    t = re.sub(r"<[^<>]{0,400}>", lambda m: m.group(0) if m.group(0) == "<url>"
+               else "<tag " + mascarar(m.group(0)[1:-1], 120) + ">", t)
+
+    def aspas(m: re.Match) -> str:
+        q, s = m.group(1), m.group(2)
+        if s == "<url>" or re.fullmatch(r"[\w/\\.:~ -]+\.py", s):  # caminho de arquivo do proprio robo
+            return q + s + q
+        return q + mascarar(s) + q
+    t = re.sub(r"([\"'])([^\"'\n]{0,400})\1", aspas, t)
+    return t[-limite:]
 
 
 # ------------------------------- notificacoes -------------------------------
@@ -81,9 +127,12 @@ class _Horarios(dict):
 HORARIOS = _Horarios()
 
 
-def _comando(trabalho: str) -> list[str]:
-    script = "convites.py" if trabalho == "convites" else "vigia.py"
-    return [str(pythonw_do_venv()), str(DESTINO / script)]
+def _comando(trabalho: str, agendado: bool = True) -> list[str]:
+    """agendado: o robo espera um tempo aleatorio antes de comecar (horario irregular)."""
+    if trabalho == "convites":
+        extra = ["--agendado"] if agendado else []
+        return [str(pythonw_do_venv()), str(DESTINO / "convites.py"), *extra]
+    return [str(pythonw_do_venv()), str(DESTINO / "vigia.py")]
 
 
 def _usuario() -> str:
@@ -234,7 +283,7 @@ def rodar_agora_em_segundo_plano(trabalho: str = "convites") -> None:
         kw["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     else:
         kw["start_new_session"] = True
-    subprocess.Popen(_comando(trabalho), **kw)
+    subprocess.Popen(_comando(trabalho, agendado=False), **kw)
 
 
 # ------------------------------ IA de conserto ------------------------------
@@ -259,15 +308,15 @@ def _achar(nome: str) -> str | None:
 
 
 # Como chamar cada IA em modo automatico. {prompt} vira o texto do REPARO.md.
-# A seguranca nao depende so da IA: o vigia faz backup antes, valida depois e volta o backup se nao validar.
+# A IA roda dentro de LinkedInConvites/conserto, uma pasta com copias e dados ja mascarados.
+# Ela so le e edita arquivos ali: nenhum preset deixa rodar comandos de shell. Quem testa,
+# aplica e volta o backup e o vigia, nunca a IA.
 PRESETS_IA = {
     "claude": lambda b, py: [b, "-p", "{prompt}", "--permission-mode", "acceptEdits",
                              "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep",
-                             f"Bash({py} ferramentas.py:*)", f"Bash(python ferramentas.py:*)",
-                             f"Bash(python3 ferramentas.py:*)",
-                             "--disallowedTools", "WebFetch", "WebSearch"],
+                             "--disallowedTools", "Bash", "WebFetch", "WebSearch"],
     "codex": lambda b, py: [b, "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "{prompt}"],
-    "gemini": lambda b, py: [b, "--approval-mode=yolo", "-p", "{prompt}"],
+    "gemini": lambda b, py: [b, "--approval-mode=auto_edit", "-p", "{prompt}"],
 }
 
 

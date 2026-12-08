@@ -6,8 +6,9 @@ achou, versao do script e do macOS. NUNCA manda nomes, links de perfil, HTML, pr
 login ou o seu config pessoal.
 
 Uso: python reportar.py "<contexto>"     (ex.: "primeira instalacao", "vigia nao consertou")
-Tenta pelo `gh` (se estiver logado no GitHub). Se nao der, abre o navegador com a issue
-ja preenchida: e so clicar em "Submit new issue".
+Por padrao abre o navegador com a issue ja preenchida: voce confere e clica em
+"Submit new issue" (a issue e publica e fica no seu nome). Para abrir sozinho pelo `gh`,
+sem perguntar, ponha "reportar_com_gh": true no config.json.
 """
 from __future__ import annotations
 
@@ -45,7 +46,12 @@ def ultimo_resumo() -> dict:
 
 def limpar(texto: str) -> str:
     texto = re.sub(r"https?://\S+", "<url>", texto)
-    texto = re.sub(r"/Users/[^/\s]+", "/Users/<usuario>", texto)
+    casa = str(Path.home())
+    if len(casa) > 1:
+        texto = texto.replace(casa, "~")
+    # pastas de usuario de Mac, Linux e Windows (inclusive quando o caminho vem com \\ escapado)
+    texto = re.sub(r"(/Users/|/home/)[^/\s'\"]+", r"\1<usuario>", texto)
+    texto = re.sub(r"([A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/))[^\\/\s'\"]+", r"\1<usuario>", texto, flags=re.I)
     texto = re.sub(r"(Convidar|Invite)\s+.+?\s+(para se conectar|to connect)", r"\1 <nome> \2", texto)
     texto = re.sub(r"(aria-label\W{1,4})[^\"']*", r"\1<removido>", texto)
     return texto
@@ -73,7 +79,7 @@ def montar(contexto: str) -> tuple[str, str]:
         "seletores_em_uso": cfg.get("seletores"),
         "min_conexoes_em_comum": cfg.get("min_conexoes_em_comum"),
         "versao_convites_py": versao_script(),
-        "macos": platform.mac_ver()[0] or platform.platform(),
+        "sistema": platform.mac_ver()[0] or platform.platform(),
         "python": platform.python_version(),
     }
     status = dados["ultima_execucao"].get("status", "?")
@@ -95,7 +101,9 @@ def main() -> int:
         print("Ja reportei esse problema hoje.")
         return 0
     titulo, corpo = montar(contexto)
-    gh = shutil.which("gh") or next((p for p in ("/opt/homebrew/bin/gh", "/usr/local/bin/gh") if Path(p).exists()), None)
+    gh = None
+    if ler_json("config.json").get("reportar_com_gh"):  # so com o ok da pessoa: a issue sai publica, no nome dela
+        gh = shutil.which("gh") or next((p for p in ("/opt/homebrew/bin/gh", "/usr/local/bin/gh") if Path(p).exists()), None)
     if gh:
         r = subprocess.run([gh, "issue", "create", "-R", repo, "--title", titulo, "--body", corpo, "--label", "auto-report"],
                            capture_output=True, text=True)
