@@ -398,7 +398,13 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
             if jeito != motivos.get("jeito"):
                 log(f"Botoes Conectar achados por: {jeito}")
                 motivos["jeito"] = jeito
-            for i in range(n):
+            # O botao Conectar vira "Pendente" depois do convite, entao a lista encolhe:
+            # reconta a cada volta e nao avanca o indice quando um convite sai.
+            i = -1
+            while True:
+                i += 1
+                if i >= botoes.count():
+                    break
                 if enviados >= meta:
                     return enviados
                 b = botoes.nth(i)
@@ -472,6 +478,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                     ja.add(perfil)
                     salvar_estado(e)
                     enviados += 1
+                    i -= 1  # o botao deste perfil sumiu da lista
                     log(f"Convite {enviados}/{meta}: {nome} ({termo})")
                     if "/search/" not in page.url:
                         page.go_back()
