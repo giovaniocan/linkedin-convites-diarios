@@ -159,6 +159,20 @@ Para atualizar: rode o comando de instalação de novo (config, login e históri
 | `scripts/plataforma.py` | Diferenças entre sistemas e IAs |
 | `scripts/config.exemplo.json` | Configuração padrão |
 
+## 🧪 Testes
+
+Os testes rodam numa cópia temporária dos scripts, sem LinkedIn e sem IA de verdade. Eles cobrem a
+máscara de texto de terceiros, os limites de convites, o horário irregular, o relatório de erro e o
+vigia de ponta a ponta com uma IA falsa que tenta editar código e colocar chaves proibidas.
+
+```bash
+pip install pytest playwright
+python -m playwright install chromium   # só para o teste da estrutura da página
+python -m pytest
+```
+
+Eles também rodam no GitHub Actions a cada pull request.
+
 ## 🤔 Problemas comuns
 
 - **"Nao esta logado"** → rode o instalador com `--login`.
