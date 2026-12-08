@@ -22,9 +22,9 @@
 - 🤝 **Só convida quem tem conexões em comum** com você (2º grau). Quem não tem, ele pula.
 - 📅 **15 convites por dia**, todo dia. Ficou dias sem ligar o computador? Ele compensa, com teto de 30 por dia e 100 por semana.
 - 🚫 **Nunca repete** ninguém: guarda a lista de quem já foi convidado.
-- 🖥️ **Roda sozinho** em **Mac, Windows e Linux**: o agendador do próprio sistema chama o robô às 8h da manhã (e ao ligar o computador, se às 8h ele estava desligado). Não precisa deixar nenhuma IA aberta.
-- 🩺 **Vigia que se conserta sozinho**: às 9h (e ao ligar o computador) ele confere o relatório do dia. Se quebrou, chama a IA que você tiver (Claude Code, Codex, Gemini CLI ou outra) para arrumar, testa sem mandar convite e só mantém a mudança se funcionar.
-- 🐞 **Avisa o autor**: se a primeira execução ou o conserto falharem, abre uma issue aqui só com dados técnicos, para a correção chegar para todo mundo.
+- 🖥️ **Roda sozinho** em **Mac, Windows e Linux**: o agendador do próprio sistema chama o robô às 8h da manhã (e ao ligar o computador, se às 8h ele estava desligado), e ele começa num horário aleatório de até 90 min depois, para não ficar com cara de robô. Não precisa deixar nenhuma IA aberta.
+- 🩺 **Vigia que se conserta sozinho**: às 9h (e ao ligar o computador) ele confere o relatório do dia. Se quebrou, chama a IA que você tiver (Claude Code, Codex, Gemini CLI ou outra) numa pasta isolada, sem rodar comandos e sem ver textos de outras pessoas, para ajustar os seletores. O vigia testa sem mandar convite e só mantém a mudança se funcionar.
+- 🐞 **Avisa o autor**: se a primeira execução ou o conserto falharem, abre no navegador uma issue pronta só com dados técnicos. Você confere e envia, para a correção chegar para todo mundo.
 - 🔔 **Notificação** no sistema com quantos convites saíram, ou avisando se algo precisa de você.
 - 🔐 **Seu login fica só no seu computador.** Você loga uma vez numa janela do navegador; nenhuma senha ou cookie vai para lugar nenhum.
 
@@ -66,8 +66,8 @@ irm https://raw.githubusercontent.com/giovaniocan/linkedin-convites-diarios/main
 
 Uma janela do navegador abre no LinkedIn: faça o login (inclusive o código de 2 fatores, se tiver).
 O robô percebe sozinho quando você entrou e **já manda os convites do dia como teste** (15 a 20 min,
-com pausas). No fim ele mostra o resultado e liga os agendamentos. Se der errado, abre uma issue
-aqui com dados técnicos (sem nomes, links ou login).
+com pausas). No fim ele mostra o resultado e liga os agendamentos. Se der errado, abre no navegador
+uma issue pronta com dados técnicos (sem nomes, links ou login) para você conferir e enviar.
 
 Opções: `--login` (logar de novo) e `--sem-teste` (não manda convites na hora). No Mac/Linux:
 `... | bash -s -- --login`. No Windows: baixe o `instalar.ps1` e rode `.\instalar.ps1 --login`.
@@ -78,9 +78,9 @@ O vigia usa a primeira destas IAs que achar instalada e logada no computador:
 
 | IA | Instalar | Como o vigia chama |
 |---|---|---|
-| [Claude Code](https://code.claude.com/docs/en/setup) | `curl -fsSL https://claude.ai/install.sh \| bash` e `claude` para logar | `claude -p`, só podendo editar a pasta do robô e rodar `ferramentas.py` |
+| [Claude Code](https://code.claude.com/docs/en/setup) | `curl -fsSL https://claude.ai/install.sh \| bash` e `claude` para logar | `claude -p`, só lendo e editando arquivos da pasta `conserto/`, sem Bash |
 | [Codex](https://developers.openai.com/codex/cli) | `npm i -g @openai/codex` e `codex` para logar | `codex exec --sandbox workspace-write` |
-| [Gemini CLI](https://geminicli.com) | `npm i -g @google/gemini-cli` e `gemini` para logar | `gemini --approval-mode=yolo -p` |
+| [Gemini CLI](https://geminicli.com) | `npm i -g @google/gemini-cli` e `gemini` para logar | `gemini --approval-mode=auto_edit -p` (edita arquivos, sem shell) |
 | Outra | — | o que você puser em `comando_ia` no config |
 
 Instalou a IA depois? Rode o instalador de novo para o vigia achar. Sem nenhuma, o vigia só te avisa por notificação.
@@ -94,12 +94,16 @@ Edite `LinkedInConvites/config.json` na sua pasta de usuário:
 | `termos` | tech/IT/LATAM recruiter | O que buscar no LinkedIn |
 | `convites_por_dia` | `15` | Meta diária |
 | `max_num_dia` / `max_por_semana` | `30` / `100` | Tetos de segurança |
+| `atraso_aleatorio_min` | `90` | Espera de 0 a N min antes de começar, para não sair sempre no mesmo horário. `0` desliga |
 | `min_conexoes_em_comum` | `1` | `0` libera qualquer um (inclusive 3º grau) |
 | `dias_que_contam` | todos | `[0,1,2,3,4]` = só dias úteis |
 | `navegador_visivel` | `false` | `true` mostra a janela enquanto roda |
 | `ia` | automático | Fixa a IA do conserto: `"claude"`, `"codex"` ou `"gemini"` |
 | `comando_ia` | — | Qualquer outra IA, ex. `"aider --yes --message {prompt}"` |
 | `repo_issues` | este repo | Onde abrir issue quando der erro. `""` desliga |
+| `reportar_com_gh` | `false` | `true` abre a issue sozinho pelo `gh` (pública, no seu nome), sem você conferir |
+| `permitir_ia_editar_codigo` | `false` | `true` deixa a IA de conserto mudar o `convites.py`, não só os seletores |
+| `salvar_diagnostico_bruto` | `false` | `true` salva print e HTML original da busca no diagnóstico |
 | `seletores` | — | Como achar os botões na página (o vigia ajusta aqui quando o LinkedIn muda) |
 
 ## 🧰 Comandos úteis
@@ -125,13 +129,14 @@ Para atualizar: rode o comando de instalação de novo (config, login e históri
             ▼                                 ▼
       convites.py  ──► execucoes.jsonl ──►  vigia.py
    (busca, filtra,     (status, enviados,     │  ok? não faz nada
-    convida, loga)      pulos, diagnóstico)   │  quebrou? backup → sua IA
-                                              │     lê REPARO.md, ajusta config/script,
-                                              │     valida sem clicar (ferramentas.py)
+    convida, loga)      pulos, diagnóstico)   │  quebrou? backup → pasta conserto/
+                                              │     (cópias, textos de terceiros = <x>)
+                                              │     sua IA ajusta só seletores.json
+                                              │     vigia aplica e valida sem clicar (até 3x)
                                               ▼
                                      validou → manda os pendentes
                                      não validou → volta o backup, te avisa
-                                                   e abre uma issue neste repo
+                                                   e prepara uma issue neste repo
 ```
 
 | Sistema | Agendador | Notificação |
@@ -148,9 +153,9 @@ Para atualizar: rode o comando de instalação de novo (config, login e históri
 | `scripts/instalar.py` | Instala, faz o login, primeiro teste e agendamentos |
 | `scripts/convites.py` | O robô (Python + Playwright) |
 | `scripts/vigia.py` | Checagem diária e conserto automático |
-| `scripts/ferramentas.py` | O que a IA de conserto pode rodar (nada manda convite) |
+| `scripts/ferramentas.py` | Diagnóstico, validação, backup e restauração usados pelo vigia (nada manda convite) |
 | `scripts/REPARO.md` | Instruções que a IA de conserto recebe |
-| `scripts/reportar.py` | Abre issue aqui quando a 1ª execução ou o conserto falham |
+| `scripts/reportar.py` | Prepara issue aqui quando a 1ª execução ou o conserto falham |
 | `scripts/plataforma.py` | Diferenças entre sistemas e IAs |
 | `scripts/config.exemplo.json` | Configuração padrão |
 

@@ -1,5 +1,6 @@
 """
-Ferramentas que a IA de conserto pode usar. NENHUMA delas manda convite.
+Ferramentas que o vigia (e voce) usa para checar e consertar. NENHUMA delas manda convite.
+A IA de conserto nao roda nada disto: ela so edita copias na pasta conserto/.
 
   python ferramentas.py relatorio    ultimas execucoes + fim do log + ultimo diagnostico
   python ferramentas.py diagnostico  abre a busca SEM clicar e salva relatorio
@@ -22,7 +23,7 @@ PASTA = Path(__file__).resolve().parent
 sys.path.insert(0, str(PASTA))
 import plataforma  # noqa: E402
 
-# Sempre o Python do robo (tem o Playwright), mesmo se a IA chamar com outro python
+# Sempre o Python do robo (tem o Playwright), mesmo se chamarem com outro python
 _venv = plataforma.python_do_venv(PASTA)
 PY = str(_venv) if _venv.exists() else sys.executable
 
@@ -53,7 +54,7 @@ def diagnostico() -> int:
     pastas = sorted((PASTA / "diagnostico").glob("*/"))
     if pastas:
         p = pastas[-1]
-        print(f"Arquivos: {p / 'resumo.json'}  {p / 'pagina.html'}  {p / 'tela.png'}")
+        print(f"Arquivos: {p / 'resumo.json'}  {p / 'estrutura.html'}")
     return r.returncode
 
 

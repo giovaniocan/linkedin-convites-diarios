@@ -33,6 +33,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 PASTA = Path(__file__).resolve().parent
+sys.path.insert(0, str(PASTA))
+# mascara: texto escrito por outras pessoas (nomes, headlines) vira <x> antes de ir para a IA de conserto
+from plataforma import PALAVRAS_OK, limpar_para_ia, mascarar  # noqa: E402
 
 # ------------- CONFIGURACAO (edite config.json, nao este arquivo) -------------
 PADRAO = {
@@ -47,6 +50,13 @@ PADRAO = {
     "navegador_visivel": False,  # True abre uma janela do Chrome enquanto roda
     "min_conexoes_em_comum": 1,  # so convida quem tem pelo menos N conexoes em comum (0 = qualquer um)
     "avisar_no_mac": True,       # notificacao do sistema (Mac/Windows/Linux) quando algo der errado ou no fim do dia
+    # Diagnostico com print e HTML original da pagina (tem nomes e textos de outras pessoas).
+    # Desligado por padrao: a IA de conserto so ve a estrutura da pagina sem esses textos.
+    "salvar_diagnostico_bruto": False,
+    # Execucoes do agendador esperam um tempo aleatorio (0 a N minutos) antes de comecar, para os
+    # convites nao sairem sempre no mesmo horario. 0 desliga. Acima de ~100 o vigia das 9h pode
+    # cansar de esperar, entao o maximo usado e 110.
+    "atraso_aleatorio_min": 90,
     # Jeitos de achar as coisas na pagina. Se o LinkedIn mudar, ajuste aqui.
     "seletores": {
         # CSS dos botoes "Conectar" na busca (tentados em ordem, usa o 1o que achar algo)
@@ -80,6 +90,8 @@ MAX_PAGINAS_POR_TERMO = int(CFG["max_paginas_por_termo"])
 MOSTRAR_NAVEGADOR = bool(CFG["navegador_visivel"])
 MIN_EM_COMUM = int(CFG["min_conexoes_em_comum"])
 AVISAR = bool(CFG["avisar_no_mac"])
+DIAG_BRUTO = bool(CFG["salvar_diagnostico_bruto"])
+ATRASO_MAX_MIN = max(0, min(int(CFG["atraso_aleatorio_min"]), 110))
 # ---------------------------------------------------------------------------
 PERFIL = PASTA / "perfil-navegador"
 ESTADO = PASTA / "estado.json"
@@ -150,7 +162,6 @@ def avisar(titulo: str, texto: str) -> None:
     if not AVISAR:
         return
     try:
-        sys.path.insert(0, str(PASTA))
         import plataforma
         plataforma.avisar(titulo, texto)
     except Exception:
@@ -273,6 +284,51 @@ def conexoes_em_comum(texto: str) -> int:
     return 0
 
 
+# Copia o HTML da busca sem nenhum texto de terceiros: textos e rotulos passam pela mascara,
+# atributos que podem ter texto livre sao apagados, links de perfil viram /in/<perfil>.
+# Fica a estrutura (tags, classes, roles, aria-label mascarado), que e o que serve para
+# consertar seletor.
+ESTRUTURA_JS = r"""(a) => {
+  const ok = new Set(a.ok);
+  const mascarar = (s, lim) => {
+    let t = (s || '').replace(/[\p{L}\p{N}]+/gu, p => (/^\d+$/.test(p) || ok.has(p.toLowerCase())) ? p : '<x>');
+    t = t.replace(/<x>(?:[\s,.&'-]*<x>)+/g, '<x>').replace(/[^\p{L}\p{N}\s<>.,&()'\/:+-]/gu, '');
+    return t.split(/\s+/).join(' ').trim().slice(0, lim);
+  };
+  const raiz = (document.querySelector('main') || document.body).cloneNode(true);
+  raiz.querySelectorAll('script,style,svg,img,picture,video,noscript,code,iframe,template').forEach(e => e.remove());
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT);
+  const nos = [];
+  while (w.nextNode()) nos.push(w.currentNode);
+  for (const n of nos) {
+    if (n.nodeType === 8) { n.remove(); continue; }
+    n.textContent = n.textContent.trim() ? mascarar(n.textContent, 80) : '';
+  }
+  for (const el of raiz.querySelectorAll('*')) {
+    for (const at of [...el.attributes]) {
+      const nome = at.name, v = at.value;
+      if (['class', 'role', 'type', 'disabled', 'aria-hidden', 'aria-expanded', 'tabindex'].includes(nome)) {
+        el.setAttribute(nome, v.replace(/[^\w\s:-]/g, '').slice(0, 300));
+      } else if (nome === 'id' || nome.startsWith('data-')) {
+        el.setAttribute(nome, /^[\w:-]{0,60}$/.test(v) ? v : '<x>');
+      } else if (nome === 'href') {
+        let h = v.split('?')[0].split('#')[0].replace(/\/in\/[^\/]+/, '/in/<perfil>');
+        el.setAttribute('href', /^(https:\/\/www\.linkedin\.com)?\/[\w\/<>.-]*$/.test(h) ? h : '<x>');
+      } else if (['aria-label', 'title', 'alt', 'placeholder'].includes(nome)) {
+        el.setAttribute(nome, mascarar(v, 120));
+      } else {
+        el.removeAttribute(nome);
+      }
+    }
+  }
+  return raiz.outerHTML.slice(0, a.max);
+}"""
+
+
+def estrutura_da_pagina(page) -> str:
+    return page.evaluate(ESTRUTURA_JS, {"ok": PALAVRAS_OK, "max": 400_000})
+
+
 def achar_botoes_conectar(page):
     """Tenta cada jeito de achar os botoes Conectar. Devolve (locator, jeito)."""
     for css in SEL["botao_conectar_css"]:
@@ -287,14 +343,20 @@ def achar_botoes_conectar(page):
 
 
 def salvar_diagnostico(page, motivo: str, extra: dict | None = None) -> Path:
-    """Salva print + HTML + resumo da pagina atual para consertar o script depois."""
+    """Salva a estrutura da pagina (sem textos de terceiros) + resumo, para consertar depois.
+    Com "salvar_diagnostico_bruto": true no config, salva tambem print e HTML original (so para humanos)."""
     pasta = DIAGNOSTICO / datetime.now().strftime("%Y-%m-%d_%H%M%S")
     pasta.mkdir(parents=True, exist_ok=True)
     try:
-        page.screenshot(path=str(pasta / "tela.png"), full_page=True)
-        (pasta / "pagina.html").write_text(page.content(), encoding="utf-8")
+        (pasta / "estrutura.html").write_text(estrutura_da_pagina(page), encoding="utf-8")
     except Exception:
         pass
+    if DIAG_BRUTO:
+        try:
+            page.screenshot(path=str(pasta / "tela.png"), full_page=True)
+            (pasta / "pagina.html").write_text(page.content(), encoding="utf-8")
+        except Exception:
+            pass
     resumo = {"motivo": motivo, "url": page.url, **(extra or {})}
     try:
         resumo["contagem_por_seletor_css"] = {c: page.locator(c).count() for c in SEL["botao_conectar_css"]}
@@ -302,8 +364,9 @@ def salvar_diagnostico(page, motivo: str, extra: dict | None = None) -> Path:
             t: page.locator("button, a").filter(has_text=re.compile(rf"^\s*{re.escape(t)}\s*$", re.I)).count()
             for t in SEL["botao_conectar_texto"]}
         resumo["links_de_perfil"] = page.locator(SEL["link_perfil_css"]).count()
-        resumo["aria_labels_de_botoes"] = page.eval_on_selector_all(
+        rotulos = page.eval_on_selector_all(
             "button[aria-label], a[aria-label]", "els => els.map(e => e.getAttribute('aria-label')).slice(0, 40)")
+        resumo["aria_labels_de_botoes"] = [mascarar(r) for r in rotulos]
     except Exception as erro:
         resumo["erro_ao_contar"] = str(erro)
     (pasta / "resumo.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -493,7 +556,7 @@ def enviar_convites(page, e: dict, meta: int, hoje: date, motivos: dict) -> int:
                         try:
                             motivos["diag_erro"] = str(salvar_diagnostico(
                                 page, f"{erro.__class__.__name__} em '{etapa}'",
-                                {"erro": str(erro)[:800], "termo": termo, "pagina": pagina}))
+                                {"erro": limpar_para_ia(str(erro), 800), "termo": termo, "pagina": pagina}))
                         except Exception:
                             pass
                     try:
@@ -537,12 +600,26 @@ def diagnostico(page) -> int:
     return 0 if res["ok"] else 2
 
 
+def esperar_horario_aleatorio(e: dict, hoje: date) -> None:
+    """Horario irregular: espera de 0 a ATRASO_MAX_MIN minutos, so se tiver convite para mandar hoje."""
+    if ATRASO_MAX_MIN == 0 or (e.get("bloqueado_ate") and hoje.isoformat() < e["bloqueado_ate"]):
+        return
+    simulado = json.loads(json.dumps(e))
+    atualizar_divida(simulado, hoje)
+    if quantos_hoje(simulado, hoje) == 0:
+        return
+    minutos = random.uniform(0, ATRASO_MAX_MIN)
+    log(f"Horario irregular: comecando daqui a {minutos:.0f} min.")
+    time.sleep(minutos * 60)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--login", action="store_true")
     ap.add_argument("--teste", action="store_true")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--diagnostico", action="store_true")
+    ap.add_argument("--agendado", action="store_true", help="chamado pelo agendador: espera um tempo aleatorio antes")
     a = ap.parse_args()
 
     e = carregar_estado()
@@ -561,8 +638,10 @@ def main() -> int:
         if not (a.login or a.diagnostico):
             log("Outra execucao ja esta rodando; esta saiu sem fazer nada.")
         return RODANDO
-    TRAVA.write_text(str(os.getpid()))
+    TRAVA.write_text(str(os.getpid()))  # trava antes de esperar: o vigia ve que tem execucao a caminho
     try:
+        if a.agendado and not (a.login or a.teste or a.diagnostico):
+            esperar_horario_aleatorio(e, hoje)
         return _rodar(a, e, hoje)
     except Exception as erro:
         import traceback
