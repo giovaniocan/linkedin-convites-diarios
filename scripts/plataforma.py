@@ -65,7 +65,7 @@ def avisar(titulo: str, texto: str) -> None:
 #   "vigia": confere se deu certo, roda o que faltou e conserta se quebrou (padrao 09:00)
 # Horarios mudam em config.json: "horarios_convites": ["08:00"], "horarios_vigia": ["09:00"].
 
-HORARIOS_PADRAO = {"convites": ["08:00"], "vigia": ["09:00"]}
+HORARIOS_PADRAO = {"convites": ["08:00", "11:00", "14:00", "17:00", "20:00"], "vigia": ["09:00"]}
 
 
 def horarios(trabalho: str) -> list[str]:

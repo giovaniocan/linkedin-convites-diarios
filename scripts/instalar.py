@@ -68,6 +68,11 @@ def mesclar_config() -> None:
     exemplo = json.loads((ORIGEM / "config.exemplo.json").read_text(encoding="utf-8"))
     arq = P.DESTINO / "config.json"
     atual = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+    # valores padrao antigos viram os novos (quem mudou na mao fica como esta)
+    antigos = {"max_num_dia": 30, "max_divida": 45, "horarios_convites": ["08:00"]}
+    for k, velho in antigos.items():
+        if atual.get(k) == velho:
+            atual[k] = exemplo[k]
     for k, v in exemplo.items():
         if k == "seletores" and isinstance(atual.get(k), dict):
             for sk, sv in v.items():

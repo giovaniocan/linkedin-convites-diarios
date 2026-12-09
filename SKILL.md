@@ -7,7 +7,7 @@ description: Instala sozinha (do zero, sem a pessoa rodar comandos) e mantém, e
 
 Esta skill instala um robô no computador da pessoa. Depois de instalado, ele roda **sozinho**,
 sem nenhuma IA aberta: o agendador do próprio sistema (launchd no Mac, Agendador de Tarefas no
-Windows, systemd ou cron no Linux) chama o robô às 8h e ao entrar no computador (se às 8h ele estava desligado). Às 9h e ao entrar
+Windows, systemd ou cron no Linux) chama o robô às 8h e ao entrar no computador (se às 8h ele estava desligado), e às 11h, 14h, 17h e 20h só se houver atraso a compensar (lotes de até 15, 2h entre lotes). Às 9h e ao entrar
 um **vigia** lê o relatório do dia e, se algo quebrou, chama a IA que estiver instalada para
 consertar sozinha.
 
@@ -53,7 +53,7 @@ LinkedIn na janela que abrir.
    > `LinkedInConvites` na sua pasta de usuário e baixar o Playwright; (2) abrir o navegador para você
    > fazer login no LinkedIn (você tem 10 minutos; eu nunca vejo sua senha); (3) **mandar os convites
    > de hoje agora** como teste (até 15, leva 15 a 20 min); (4) agendar para rodar sozinho ao entrar
-   > no computador, às 8h e ao ligar o computador, e um vigia às 9h que conserta o robô com a IA instalada se quebrar;
+   > no computador, às 8h e ao ligar o computador (com lotes extras ao longo do dia se houver atraso), e um vigia às 9h que conserta o robô com a IA instalada se quebrar;
    > (5) se der erro, abrir uma issue no GitHub do autor só com dados técnicos.
    > Automação vai contra os termos do LinkedIn e pode gerar restrição da conta. Posso seguir?
    Esse "sim" vale para todos os comandos abaixo. Se o seu ambiente pedir aprovação de cada comando,
@@ -90,7 +90,7 @@ LinkedIn na janela que abrir.
 ## Regras
 
 - Automação viola os Termos do LinkedIn. Existe risco de restrição da conta. Os limites padrão
-  (15 por dia, no máximo 30 num dia e 100 por semana, pausas aleatórias) reduzem o risco, mas não zeram.
+  (15 por dia, lotes de até 15 com 2h entre eles, no máximo 40 num dia e 100 nos últimos 7 dias corridos, pausas aleatórias) reduzem o risco, mas não zeram.
 - O login fica só no computador da pessoa, em `LinkedInConvites/perfil-navegador`. Nunca peça, digite
   ou leia a senha ou os cookies do LinkedIn. O login é sempre feito pela própria pessoa na janela que abre.
 - Não mande convites além do que o instalador e o agendamento mandam. Para testar seletores use

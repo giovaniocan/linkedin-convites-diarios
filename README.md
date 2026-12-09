@@ -20,9 +20,9 @@
 
 - 🔎 **Busca** no LinkedIn os termos que você escolher (padrão: `tech recruiter`, `IT recruiter`, `LATAM recruiter`).
 - 🤝 **Só convida quem tem conexões em comum** com você (2º grau). Quem não tem, ele pula.
-- 📅 **15 convites por dia**, todo dia. Ficou dias sem ligar o computador? Ele compensa, com teto de 30 por dia e 100 por semana.
+- 📅 **15 convites por dia**, todo dia. Ficou dias sem ligar o computador? Ele compensa o atraso em **lotes de até 15, com pelo menos 2h entre um e outro** (no máximo 40 por dia e 100 nos últimos 7 dias, que é como o LinkedIn conta: o limite não zera na segunda, ele é corrido).
 - 🚫 **Nunca repete** ninguém: guarda a lista de quem já foi convidado.
-- 🖥️ **Roda sozinho** em **Mac, Windows e Linux**: o agendador do próprio sistema chama o robô às 8h da manhã (e ao ligar o computador, se às 8h ele estava desligado). Não precisa deixar nenhuma IA aberta.
+- 🖥️ **Roda sozinho** em **Mac, Windows e Linux**: o agendador do próprio sistema chama o robô às 8h da manhã (e ao ligar o computador, se às 8h ele estava desligado). Às 11h, 14h, 17h e 20h ele só roda se ainda tiver atraso para compensar. Não precisa deixar nenhuma IA aberta.
 - 🩺 **Vigia que se conserta sozinho**: às 9h (e ao ligar o computador) ele confere o relatório do dia. Se quebrou, chama a IA que você tiver (Claude Code, Codex, Gemini CLI ou outra) para arrumar, testa sem mandar convite e só mantém a mudança se funcionar.
 - 🐞 **Avisa o autor**: se a primeira execução ou o conserto falharem, abre uma issue aqui só com dados técnicos, para a correção chegar para todo mundo.
 - 🔔 **Notificação** no sistema com quantos convites saíram, ou avisando se algo precisa de você.
@@ -120,7 +120,7 @@ Para atualizar: rode o comando de instalação de novo (config, login e históri
 
 ```
  agendador do sistema                     agendador do sistema
- (8h e ao entrar)                         (9h e ao entrar)
+ (8h, 11h, 14h, 17h, 20h e ao entrar)     (9h e ao entrar)
             │                                 │
             ▼                                 ▼
       convites.py  ──► execucoes.jsonl ──►  vigia.py
