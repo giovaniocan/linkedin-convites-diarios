@@ -5,9 +5,11 @@
     "LATAM recruiter"
   ],
   "convites_por_dia": 15,
-  "max_num_dia": 30,
+  "max_num_dia": 40,
   "max_por_semana": 100,
-  "max_divida": 45,
+  "max_divida": 100,
+  "tamanho_lote": 15,
+  "horas_entre_lotes": 2,
   "dias_que_contam": [
     0,
     1,
@@ -25,7 +27,7 @@
   "max_paginas_por_termo": 10,
   "navegador_visivel": false,
   "avisar_no_mac": true,
-  "horarios_convites": ["08:00"],
+  "horarios_convites": ["08:00", "11:00", "14:00", "17:00", "20:00"],
   "horarios_vigia": ["09:00"],
   "ia": "",
   "comando_ia": "",

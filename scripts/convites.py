@@ -37,9 +37,11 @@ PASTA = Path(__file__).resolve().parent
 # ------------- CONFIGURACAO (edite config.json, nao este arquivo) -------------
 PADRAO = {
     "convites_por_dia": 15,
-    "max_num_dia": 30,          # teto num unico dia, mesmo compensando dias perdidos
-    "max_por_semana": 100,      # teto nos ultimos 7 dias (o LinkedIn barra acima disso)
-    "max_divida": 45,           # no maximo 3 dias de atraso acumulado
+    "max_num_dia": 40,          # teto num unico dia, mesmo compensando dias perdidos
+    "max_por_semana": 100,      # teto nos ultimos 7 dias corridos (o limite do LinkedIn e corrido, nao zera na segunda)
+    "max_divida": 100,          # atraso acumulado maximo (dias com o computador desligado)
+    "tamanho_lote": 15,         # no maximo isso por execucao; o resto fica para o proximo lote
+    "horas_entre_lotes": 2,     # espera minima entre um lote e outro no mesmo dia
     "dias_que_contam": [0, 1, 2, 3, 4, 5, 6],  # 0=segunda ... 6=domingo
     "termos": ["tech recruiter", "IT recruiter", "LATAM recruiter"],
     "pausa_entre_convites_seg": [25, 70],
@@ -73,6 +75,8 @@ CONVITES_POR_DIA = int(CFG["convites_por_dia"])
 MAX_NUM_DIA = int(CFG["max_num_dia"])
 MAX_POR_SEMANA = int(CFG["max_por_semana"])
 MAX_DIVIDA = int(CFG["max_divida"])
+TAMANHO_LOTE = int(CFG["tamanho_lote"])
+HORAS_ENTRE_LOTES = float(CFG["horas_entre_lotes"])
 DIAS_QUE_CONTAM = set(CFG["dias_que_contam"])
 TERMOS = list(CFG["termos"])
 PAUSA_ENTRE_CONVITES = tuple(CFG["pausa_entre_convites_seg"])
@@ -194,11 +198,17 @@ def atualizar_divida(e: dict, hoje: date) -> None:
     e["ultimo_dia"] = hoje.isoformat()
 
 
-def quantos_hoje(e: dict, hoje: date) -> int:
+def quantos_hoje(e: dict, hoje: date, agora: datetime | None = None) -> int:
+    """Quantos mandar NESTA execucao: o atraso, limitado pelo teto do dia, pelos ultimos 7 dias
+    corridos e pelo tamanho do lote. Lotes no mesmo dia ficam a pelo menos HORAS_ENTRE_LOTES."""
+    agora = agora or datetime.now()
     enviados_hoje = sum(1 for x in e["enviados"] if x["dia"] == hoje.isoformat())
     semana = (hoje - timedelta(days=6)).isoformat()
     enviados_semana = sum(1 for x in e["enviados"] if x["dia"] >= semana)
-    return max(0, min(e["divida"], MAX_NUM_DIA - enviados_hoje, MAX_POR_SEMANA - enviados_semana))
+    ultimo = e.get("ultimo_lote")
+    if ultimo and agora - datetime.fromisoformat(ultimo) < timedelta(hours=HORAS_ENTRE_LOTES):
+        return 0
+    return max(0, min(e["divida"], MAX_NUM_DIA - enviados_hoje, MAX_POR_SEMANA - enviados_semana, TAMANHO_LOTE))
 
 
 def abrir_navegador(p, visivel: bool):
@@ -619,7 +629,7 @@ def _rodar(a, e: dict, hoje: date) -> int:
                 salvar_estado(e)
             meta = 1 if a.teste else quantos_hoje(e, hoje)
             if meta == 0:
-                log("Nada a enviar agora (meta do dia ou da semana ja batida).")
+                log("Nada a enviar agora (sem atraso, teto do dia/7 dias batido ou lote recente).")
                 if not a.teste:
                     registrar("nada_a_fazer", pendentes=e["divida"])
                 return 0
@@ -642,12 +652,14 @@ def _rodar(a, e: dict, hoje: date) -> int:
                 registrar("nao_logado", teste=a.teste)
                 ctx.close()
                 return 1
-            log(f"Comecando: meta de hoje = {meta}, pendentes = {e['divida']}")
+            log(f"Comecando: lote de {meta}, pendentes = {e['divida']}")
             motivos: dict = {}
             n = enviar_convites(page, e, meta, hoje, motivos)
+            if n:
+                e["ultimo_lote"] = datetime.now().isoformat(timespec="seconds")
             salvar_estado(e)
             pulos = {k: v for k, v in motivos.items() if k not in ("jeito", "diag_salvo", "diag_envio", "diag_erro", "paginas")}
-            log(f"Fim: {n} convites enviados hoje. Pendentes: {e['divida']}. Pulados: {pulos}")
+            log(f"Fim: {n} convites enviados neste lote. Pendentes: {e['divida']}. Pulados: {pulos}")
             if n == 0 and meta > 0:
                 pasta = motivos.get("diag_salvo") or motivos.get("diag_envio") or str(salvar_diagnostico(page, "0 convites enviados", motivos))
                 log(f"Nenhum convite enviado. Diagnostico salvo em {pasta}")
